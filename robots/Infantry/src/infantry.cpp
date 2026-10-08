@@ -19,6 +19,8 @@
 
 // LOG_MODULE_REGISTER(infantry, LOG_LEVEL_INF);   // This basically sets the log level of infantry to "INFormation"
                                                 // Infantry logs should be preceeded with "infantry"
+// Globals (testing)
+float left_flywheel_vel, right_flywheel_vel;
 
 // Robot Constants
 constexpr float PITCH_LOWER_BOUND{-22.0};
