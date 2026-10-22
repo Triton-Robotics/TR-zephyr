@@ -34,7 +34,7 @@ short current_motor_power = 1000;
 DJIMotor::config indexerConfig = {
     canbus1_dev,
     MOTOR_ID,
-    CANHandler::CANBUS_2,
+    CANHandler::CANBUS_1,
     M2006,
     "indexer",
     {2.7, 0.001, 0},
@@ -86,6 +86,7 @@ int main(void)
     } else {
         printk("IMU device is not ready\n");
     }
+    printk("CANBUS 1 device is ready\n");
 
     i2c_recover_bus(imu_spec.bus);
     imu_.begin(0.9, 0);
