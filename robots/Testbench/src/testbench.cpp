@@ -1,18 +1,11 @@
 // #include "stm32f446xx.h"
 #include <zephyr/drivers/i2c.h>
-#include <zephyr/drivers/pwm.h>
-#include <zephyr/kernel.h>
-#include <zephyr/drivers/gpio.h>
-#include <zephyr/device.h>
-#include <zephyr/devicetree.h>
 #include <stdio.h>
-#include <util/communications/DJIRemote2.h>
 #include <util/communications/CANHandler.h>
-#include <util/communications/jetson/Jetson.h>
-#include <util/peripherals/imu/ISM330.h>
 #include <util/algorithms/PID.h>
 #include <base_robot/BaseRobot.h>
 #include <zephyr/dt-bindings/pwm/pwm.h>
+#include <util/motor/DJIMotor.h>
 
 
 
@@ -20,6 +13,8 @@
 const struct gpio_dt_spec led0_dev = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
 const struct gpio_dt_spec led1_dev = GPIO_DT_SPEC_GET(DT_ALIAS(led1), gpios);
 const struct gpio_dt_spec led2_dev = GPIO_DT_SPEC_GET(DT_ALIAS(led2), gpios);
+static const struct device *canbus2_dev = DEVICE_DT_GET(DT_NODELABEL(can2));
+static const struct device *canbus1_dev = DEVICE_DT_GET(DT_NODELABEL(can1));
 
 
 static const struct i2c_dt_spec imu_spec = I2C_DT_SPEC_GET(DT_NODELABEL(imu));
@@ -37,9 +32,11 @@ DJIMotor::config indexerConfig = {
     CANHandler::CANBUS_1,
     M2006,
     "indexer",
-    {2.7, 0.001, 0},
-    {0.1, 0, 0.001}
+    {0.5, 0, 0, 10000, 500},
+    {0.1, 0, 0.001, 10000, 500}
 };
+
+
 DJIMotor indexer(indexerConfig);
 
 
@@ -86,7 +83,6 @@ int main(void)
     } else {
         printk("IMU device is not ready\n");
     }
-    printk("CANBUS 1 device is ready\n");
 
     i2c_recover_bus(imu_spec.bus);
     imu_.begin(0.9, 0);
@@ -97,7 +93,26 @@ int main(void)
 
 
     while (true) {
-        periodic();
-        k_sleep(K_MSEC(200));
+        loop_clock_us = now_us();
+
+        if (loop_clock_us - startTime > 5e6) {
+            indexer.setPower(0.0f);
+            DJIMotor::sendValues(false);
+            break;
+        }
+
+        if ((loop_clock_us - prev_loop_time_us) / 1000 >= main_loop_dt_ms) {
+            periodic(loop_clock_us - prev_loop_time_us);
+            prev_loop_time_us = loop_clock_us;
+
+            // Motor updates
+            DJIMotor::sendValues();
+        }
+        if (can1) can1->readAllCan();
+        if (can2) can2->readAllCan();
+
+        k_sleep(K_MSEC(10));
     }
+    
+    printf("multiturn end: %d\n", indexer>>MULTITURNANGLE);
 }
