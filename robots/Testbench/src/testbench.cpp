@@ -32,8 +32,8 @@ DJIMotor::config indexerConfig = {
     CANHandler::CANBUS_1,
     M2006,
     "indexer",
-    {0.5, 0, 0, 10000, 500},
-    {0.1, 0, 0.001, 10000, 500}
+    {2.0, 0.1, 0, 5000, 500},
+    {0.03, 0, 0, 3000, 0}
 };
 
 
@@ -71,12 +71,20 @@ void periodic() {
     //     curr_time += 200;
     //     // printf("current time is : %d\n", curr_time);
     // }
+void periodic(const uint64_t dt_us) {
+    INDEXER_ANGLE = (indexer >> MULTITURNANGLE) - start_angle;
+    indexer.setPosition(target);
+    // indexer.setPower(500);
 }
 
 int main(void)
 {
     printk("HELLO\n");
 
+    uint64_t loop_clock_us = now_us();
+    uint64_t prev_loop_time_us = loop_clock_us;
+
+    uint64_t main_loop_dt_ms = 2;
 
     if (device_is_ready(imu_spec.bus)) {
         printk("IMU device is ready\n");
@@ -90,12 +98,39 @@ int main(void)
     DJIMotor::setCanHandlers();
     DJIMotor::getCanHandler(CANHandler::CANBUS_1)->registerCallback(
     0x201, 0x208, DJIMotor::getCanOneFeedback);
+    DJIMotor::setCanHandlers();
 
+    CANHandler *can1 = DJIMotor::getCanHandler(CANHandler::CANBUS_1);
+    CANHandler *can2 = DJIMotor::getCanHandler(CANHandler::CANBUS_2);
+    if (can1) can1->registerCallback(0x201, 0x208, DJIMotor::getCanOneFeedback);
+    if (can2) can2->registerCallback(0x201, 0x208, DJIMotor::getCanTwoFeedback);
+
+    // enum can_state st; struct can_bus_err_cnt cnt;
+    // can_get_state(canbus1_dev, &st, &cnt);
+    // printf("can1 state=%d tx_err=%u rx_err=%u\n", st, cnt.tx_err_cnt, cnt.rx_err_cnt);
+
+
+    for (int i = 0; i < 50; i++) {
+        can1->readAllCan();
+        k_sleep(K_MSEC(2));
+    }
+
+
+    start_angle = indexer >> MULTITURNANGLE;
+
+    INDEXER_ANGLE = 0;
+    target = static_cast<int>(start_angle + TICKS_PER_SLOT);
+
+    indexer.setPower(0);
+    // indexer.printAngle = true;
+
+
+    printf("warmup angle=%d\n", (int)(indexer >> MULTITURNANGLE));
 
     while (true) {
         loop_clock_us = now_us();
 
-        if (loop_clock_us - startTime > 5e6) {
+        if (loop_clock_us - startTime > 10e6) {
             indexer.setPower(0.0f);
             DJIMotor::sendValues(false);
             break;
@@ -108,11 +143,7 @@ int main(void)
             // Motor updates
             DJIMotor::sendValues();
         }
-        if (can1) can1->readAllCan();
-        if (can2) can2->readAllCan();
 
         k_sleep(K_MSEC(10));
     }
-    
-    printf("multiturn end: %d\n", indexer>>MULTITURNANGLE);
 }
