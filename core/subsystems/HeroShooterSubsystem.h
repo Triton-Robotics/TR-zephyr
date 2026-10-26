@@ -45,7 +45,7 @@ public:
     DJIMotor flywheelL, flywheelR, indexer, feeder;
 
 private:
-    uint64_t shooter_time;
+    unsigned long shooter_time;
     bool invert_flywheel;
 
 
