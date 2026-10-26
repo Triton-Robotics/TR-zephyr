@@ -72,9 +72,9 @@ void periodic() {
     //     // printf("current time is : %d\n", curr_time);
     // }
 void periodic(const uint64_t dt_us) {
-    INDEXER_ANGLE = (indexer >> MULTITURNANGLE) - start_angle;
-    indexer.setPosition(target);
-    // indexer.setPower(500);
+    // INDEXER_ANGLE = (indexer >> MULTITURNANGLE) - start_angle;
+    // indexer.setPosition(target);
+    indexer.setPower(500);
 }
 
 int main(void)
@@ -133,6 +133,7 @@ int main(void)
         if (loop_clock_us - startTime > 10e6) {
             indexer.setPower(0.0f);
             DJIMotor::sendValues(false);
+            printf("stopped motor, exit main loop\n");
             break;
         }
 
