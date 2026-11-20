@@ -1,8 +1,5 @@
-<<<<<<< HEAD
 // #include "stm32f446xx.h"
-=======
 #include "subsystems/ChassisSubsystem.h"
->>>>>>> f94d5c0 (read motor data for graphing)
 #include "subsystems/ShooterSubsystem.h"
 #include <zephyr/drivers/i2c.h>
 #include <stdio.h>
@@ -28,10 +25,15 @@ short current_motor_power = 1000;
 
 // DJIMotor::config motorConfig = {canbus1_dev, MOTOR_ID, CANHandler::CANBUS_2, M2006};
 // DJIMotor motor(motorConfig);
+// Devices from DT | Leaving these here for now, but these are debugging LEDs on the coverboard
+
+
+static const struct device *canbus1 = DEVICE_DT_GET(DT_NODELABEL(can1));
+CANHandler* can1;
 
 DJIMotor::config indexerConfig = {
-    canbus1_dev,
-    MOTOR_ID,
+    canbus1,
+    1,
     CANHandler::CANBUS_1,
     M2006,
     "indexer",
@@ -39,8 +41,19 @@ DJIMotor::config indexerConfig = {
     {0.032, 0.001, 0.0015}
 };
 
+DJIMotor::config feederConfig = {
+    canbus1,
+    6,
+    CANHandler::CANBUS_1,
+    M2006,
+    "feeder",
+    {3.0, 0.001, 0.0},
+    {0.032, 0.001, 0.0015}
+};
+
 
 DJIMotor indexer(indexerConfig);
+DJIMotor feeder(feederConfig);
 
 
 
@@ -83,20 +96,25 @@ float INDEXER_TORQUE = -1.0f;
 float INDEXER_POWEROUT = -1.0f;
 double start_angle = -1.0;
 
-void updateOzone() {
-    double ticks_from_start = static_cast<double>(indexer >> MULTITURNANGLE) - start_angle;
-    INDEXER_ANGLE = ticks_from_start / TICKS_PER_OUTPUT_REV * 360.0;  // degrees
-    INDEXER_SPEED = indexer.getData(VELOCITY) / M2006_GEAR_RATIO; // rad/s
-    INDEXER_TORQUE = indexer.getData(TORQUE);
-    INDEXER_POWEROUT = indexer.getData(POWEROUT);
-}
+// void updateOzone() {
+//     double ticks_from_start = static_cast<double>(indexer >> MULTITURNANGLE) - start_angle;
+//     INDEXER_ANGLE = ticks_from_start / TICKS_PER_OUTPUT_REV * 360.0;  // degrees
+//     INDEXER_SPEED = indexer.getData(VELOCITY) / M2006_GEAR_RATIO; // rad/s
+//     INDEXER_TORQUE = indexer.getData(TORQUE);
+//     INDEXER_POWEROUT = indexer.getData(POWEROUT);
+// }
 
-void periodic(const uint64_t dt_us) {
+void periodic() {
+    can1->readAllCan();
     // indexer.setSpeed(200);
     // indexer.setPosition(target);
-    indexer.setPower(500);
+    // indexer.setPower(500);
 
-    updateOzone();
+    // updateOzone();
+    indexer.setPower(100);
+    feeder.setPower(100);
+    DJIMotor::sendValues();
+    // printf("sending\n");
 }
 
 int main(void)
@@ -107,11 +125,15 @@ int main(void)
     uint64_t prev_loop_time_us = loop_clock_us;
 
     uint64_t main_loop_dt_ms = 2;
+    
 
     if (device_is_ready(imu_spec.bus)) {
         printk("IMU device is ready\n");
     } else {
         printk("IMU device is not ready\n");
+    if (!device_is_ready(canbus1)) {
+        printf("fail to init can1!\n");
+        return -1;
     }
 
     i2c_recover_bus(imu_spec.bus);
@@ -121,22 +143,13 @@ int main(void)
     DJIMotor::getCanHandler(CANHandler::CANBUS_1)->registerCallback(
     0x201, 0x208, DJIMotor::getCanOneFeedback);
     DJIMotor::setCanHandlers();
-
-    CANHandler *can1 = DJIMotor::getCanHandler(CANHandler::CANBUS_1);
-    CANHandler *can2 = DJIMotor::getCanHandler(CANHandler::CANBUS_2);
-    if (can1) can1->registerCallback(0x201, 0x208, DJIMotor::getCanOneFeedback);
-    if (can2) can2->registerCallback(0x201, 0x208, DJIMotor::getCanTwoFeedback);
-
-    // enum can_state st; struct can_bus_err_cnt cnt;
-    // can_get_state(canbus1_dev, &st, &cnt);
-    // printf("can1 state=%d tx_err=%u rx_err=%u\n", st, cnt.tx_err_cnt, cnt.rx_err_cnt);
-
-    uint64_t wait_start = now_us();
-    while (now_us() - wait_start < 500000) { // 500 ms
-        if (can1) can1->readAllCan();
-        if (can2) can2->readAllCan();
-        k_sleep(K_MSEC(5));
+    can1 = DJIMotor::getCanHandler(CANHandler::CANBUS_1);
+    if (!can1) {
+        printk("CAN bus 1 initialization failed\n");
+        return -1;
     }
+
+    can1->registerCallback(0x201, 0x208, DJIMotor::getCanOneFeedback);
 
 
     start_angle = indexer >> MULTITURNANGLE;
@@ -152,28 +165,22 @@ int main(void)
     printf("warmup angle=%d\n", (int)(indexer >> MULTITURNANGLE));
 
     while (true) {
-        // printk("CAN RX queue: %d / 128\n", can1->rxQueueDepth());
         loop_clock_us = now_us();
 
         if (loop_clock_us - startTime > 10e6) {
-            indexer.setPower(0.0f);
+            // indexer.setPower(0.0f);
             DJIMotor::sendValues(false);
-            updateOzone();
-            // printf("stopped motor\n");
+            // updateOzone();
+            printf("stopped motor\n");
             continue;
         }
 
         if ((loop_clock_us - prev_loop_time_us) / 1000 >= main_loop_dt_ms) {
-            periodic(loop_clock_us - prev_loop_time_us);
+            periodic();
             prev_loop_time_us = loop_clock_us;
 
-            // Motor updates
-            DJIMotor::sendValues();
         }
 
-        if (can1) can1->readAllCan();
-        if (can2) can2->readAllCan();
-
-        k_sleep(K_MSEC(10));
+        k_sleep(K_MSEC(2));
     }
 }
