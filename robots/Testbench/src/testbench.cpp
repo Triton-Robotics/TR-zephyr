@@ -14,6 +14,7 @@
 #include <base_robot/BaseRobot.h>
 #include <zephyr/dt-bindings/pwm/pwm.h>
 #include <util/motor/DJIMotor.h>
+#include <util/motor/DJIMotor.h>
 
 // Devices from DT
 const struct gpio_dt_spec led0_dev = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
@@ -48,16 +49,16 @@ DJIMotor::config rightflywheelcfg{
 
 DJIMotor::config feederCFG{
     .can_dev = canbus1_dev,
-    .motorID = 8,
+    .motorID = 7,
     .canBus = CANHandler::CANBUS_1,
     .type = M2006,
     // .vel_cfg = FEEDER_PID,
 };
 
-MA4 encoder_(&encoderSpec);
+// MA4 encoder_(&encoderSpec);
 
-DJIMotor leftflywheelmotor(leftflywheelcfg);
-DJIMotor rightflywheelmotor(rightflywheelcfg);
+// DJIMotor leftflywheelmotor(leftflywheelcfg);
+// DJIMotor rightflywheelmotor(rightflywheelcfg);
 
 DJIMotor feedermotor(feederCFG);
 
@@ -101,8 +102,8 @@ void periodic() {
     
     DJIMotor::getCanHandler(CANHandler::CANBUS_1)->readAllCan();
 
-    leftflywheelmotor.setSpeed(-50);
-    rightflywheelmotor.setSpeed(50);
+    // leftflywheelmotor.setSpeed(-50);
+    // rightflywheelmotor.setSpeed(50);
 
     feedermotor.setPower(800);
 
@@ -137,8 +138,6 @@ int main(void)
         return 0;
     }
 
-    i2c_recover_bus(imu_spec.bus);
-    imu_.begin(0.9, 0);
     
     while (true) {
         periodic();
