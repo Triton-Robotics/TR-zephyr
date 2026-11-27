@@ -1,3 +1,6 @@
+// #include "stm32f446xx.h"
+#include <zephyr/drivers/i2c.h>
+#include <zephyr/drivers/pwm.h>
 #include <zephyr/kernel.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/device.h>
@@ -118,7 +121,7 @@ if (k_uptime_get() - last_log >= 500) {
 
 int main(void)
 {
-    printk("HERROoooo\n");
+    printk("HELLO\n");
 
     DJIMotor::setCanHandlers();
 
@@ -134,11 +137,11 @@ int main(void)
         return 0;
     }
 
-
+    i2c_recover_bus(imu_spec.bus);
+    imu_.begin(0.9, 0);
+    
     while (true) {
         periodic();
-        k_sleep(K_MSEC(2));
+        k_sleep(K_MSEC(200));
     }
-
-    return 0;
 }
