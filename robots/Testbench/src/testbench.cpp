@@ -130,6 +130,8 @@ int main(void)
         printk("IMU device is ready\n");
     } else {
         printk("IMU device is not ready\n");
+    }
+    
     if (!device_is_ready(canbus1)) {
         printf("fail to init can1!\n");
         return -1;
