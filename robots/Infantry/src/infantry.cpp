@@ -24,7 +24,6 @@ float left_flywheel_vel = -1.0f, right_flywheel_vel = -1.0f;
 float ball_exit_speed = -1.0f;
 float indexer_vel = 0.0f;
 int indexer_power = 0;
-
 // Robot Constants
 constexpr float PITCH_LOWER_BOUND{-22.0};
 constexpr float PITCH_UPPER_BOUND{25.0};

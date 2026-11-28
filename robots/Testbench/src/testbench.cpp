@@ -6,7 +6,6 @@
 #include <util/communications/CANHandler.h>
 #include <util/algorithms/PID.h>
 #include <base_robot/BaseRobot.h>
-#include <zephyr/dt-bindings/pwm/pwm.h>
 #include <util/motor/DJIMotor.h>
 
 // Devices from DT
