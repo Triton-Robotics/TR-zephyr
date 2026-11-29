@@ -7,6 +7,7 @@
 #include <util/algorithms/PID.h>
 #include <base_robot/BaseRobot.h>
 #include <util/motor/DJIMotor.h>
+#include <util/peripherals/imu/ISM330.h>
 
 // Devices from DT
 const struct gpio_dt_spec led0_dev = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
@@ -17,6 +18,7 @@ static const struct device *canbus1_dev = DEVICE_DT_GET(DT_NODELABEL(can1));
 
 
 static const struct i2c_dt_spec imu_spec = I2C_DT_SPEC_GET(DT_NODELABEL(imu));
+ISM330 imu_(imu_spec);
 short constexpr MOTOR_ID = 7;
 int constexpr SWAP_TIME = 1000;
 int curr_time = 0;
