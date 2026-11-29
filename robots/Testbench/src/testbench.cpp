@@ -31,7 +31,8 @@ short current_motor_power = 1000;
 
 static const struct device *canbus1 = DEVICE_DT_GET(DT_NODELABEL(can1));
 CANHandler* can1;
-
+static const struct device *canbus2 = DEVICE_DT_GET(DT_NODELABEL(can2));
+CANHandler* can2;
 DJIMotor::config indexerConfig = {
     canbus1,
     6,
@@ -57,18 +58,18 @@ DJIMotor::config feederConfig = {
 
 
 DJIMotor::config rightFlyConfig = {
-    canbus1,
-    2,
-    CANHandler::CANBUS_1,
+    canbus2,
+    3,
+    CANHandler::CANBUS_2,
     M3508,
     "right flywheel",
     {7.4, 0.00015268, 0.0005}
 };
 
 DJIMotor::config leftFlyConfig = {
-    canbus1,
+    canbus2,
     4,
-    CANHandler::CANBUS_1,
+    CANHandler::CANBUS_2,
     M3508,
     "left flywheel",
     {7.4, 0.00015268, 0.0005}
