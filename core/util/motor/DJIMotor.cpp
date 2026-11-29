@@ -395,19 +395,19 @@ void DJIMotor::updateOneMultiTurn(int canBus, int can_line, int motor_id) {
 float DJIMotor::getData(motorDataType data) {
     if (data <= 3) {
         if (data == VELOCITY && type == M3508) {
-            return ((float)(motorData[data]) / M3508_GEAR_RATIO) * 2 * PI / 60;
+            return ((float)(motorData[data]) / M3508_GEAR_RATIO) * 2 * PI / 60; //Velo
         }
         else if (data == VELOCITY) {
-            return (float)(motorData[data]) * 2 * PI / 60;
+            return (float)(motorData[data]) * 2 * PI / 60; //Velo
         }
-        return (float)(motorData[data]);
+        return (float)(motorData[data]); //Torque
     }
 
     else if (data == MULTITURNANGLE)
         return (float)multiTurn;
 
     else if (data == POWEROUT)
-        return (float)powerOut;
+        return (float)powerOut; //Power output
 
     else if (data == VALUE)
         return (float)value;

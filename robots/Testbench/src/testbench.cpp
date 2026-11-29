@@ -93,6 +93,7 @@ float INDEXER_POWEROUT = -1.0f;
 double indexer_start_angle = -1.0;
 double feeder_start_angle = -1.0;
 
+
 /*
 OZONE notes
 
@@ -163,7 +164,7 @@ int main(void)
 
     INDEXER_ANGLE = 0;
     indexer_target = static_cast<int>(indexer_start_angle + (INDEXER_TICKS_PER_SLOT * NUM_BALLS_SHOT));
-    feeder_target = static_cast<int>(feeder_start_angle + (FEEDER_TICKS_PER_SLOT * NUM_BALLS_SHOT));
+    //feeder_target = static_cast<int>(feeder_start_angle + (FEEDER_TICKS_PER_SLOT * NUM_BALLS_SHOT));
 
     indexer.setPower(0);
     // indexer.printAngle = true;
@@ -236,7 +237,9 @@ int main(void)
             }
 
             INDEXER_TORQUE = indexer.getData(TORQUE);
-
+            INDEXER_ANGLE = indexer.getData(ANGLE);
+            INDEXER_POWEROUT = indexer.getData(POWEROUT);
+            //TORQUE = 3
             DJIMotor::sendValues(false);
 
             prev_loop_time_us = loop_clock_us;
