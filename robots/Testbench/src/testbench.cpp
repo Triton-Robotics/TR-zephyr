@@ -34,7 +34,7 @@ CANHandler* can1;
 
 DJIMotor::config indexerConfig = {
     canbus1,
-    0,
+    6,
     CANHandler::CANBUS_1,
     M2006,
     "indexer",
