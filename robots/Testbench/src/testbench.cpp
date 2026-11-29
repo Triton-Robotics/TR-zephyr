@@ -34,7 +34,7 @@ CANHandler* can1;
 
 DJIMotor::config indexerConfig = {
     canbus1,
-    1,
+    0,
     CANHandler::CANBUS_1,
     M2006,
     "indexer",
@@ -58,7 +58,7 @@ DJIMotor::config feederConfig = {
 
 DJIMotor::config rightFlyConfig = {
     canbus1,
-    3,
+    2,
     CANHandler::CANBUS_1,
     M3508,
     "right flywheel",
