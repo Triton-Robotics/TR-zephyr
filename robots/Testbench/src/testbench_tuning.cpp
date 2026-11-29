@@ -5,8 +5,13 @@
 #include "util/communications/CANHandler.h"
 #include "util/motor/DJIMotor.h"
 #include <cstdint>
+#include <zephyr/devicetree.h>
 
 #define IMPULSE_STRENGTH 4000
+
+// CAN Device pointers
+static const struct device *canbus1_dev = DEVICE_DT_GET(DT_NODELABEL(can1));
+static const struct device *canbus2_dev = DEVICE_DT_GET(DT_NODELABEL(can2));
 
 // Testing Parameters (change these to set the relevant motor)
 // (CHECK THE CONFIG FOR NEW ROBOTS!!!!)
@@ -64,6 +69,7 @@ class TestBench : public BaseRobot {
         : BaseRobot(config),
           // clang-format off
         infPitch(DJIMotor::config{
+            canbus2_dev,
             8,
             CANHandler::CANBUS_2,
             M3508,
@@ -72,6 +78,7 @@ class TestBench : public BaseRobot {
             test_motor_pos_PID
         }),
         infYaw(DJIMotor::config{
+            canbus1_dev,
             7,
             CANHandler::CANBUS_1,
             M3508,
@@ -80,6 +87,7 @@ class TestBench : public BaseRobot {
             test_motor_pos_PID
         }),
         indexer(DJIMotor::config{
+            canbus2_dev,
             2,
             CANHandler::CANBUS_2,
             M3508,
@@ -88,6 +96,7 @@ class TestBench : public BaseRobot {
             test_motor_pos_PID
         }),
         heroPitch(DJIMotor::config{
+            canbus2_dev,
             5,
             CANHandler::CANBUS_2,
             M3508,
@@ -96,6 +105,7 @@ class TestBench : public BaseRobot {
             test_motor_pos_PID
         }),
         heroYaw(DJIMotor::config{
+            canbus1_dev,
             6,
             CANHandler::CANBUS_1,
             M3508,
@@ -104,6 +114,7 @@ class TestBench : public BaseRobot {
             test_motor_pos_PID
         }),
         chassis1(DJIMotor::config{
+            canbus1_dev,
             1,
             CANHandler::CANBUS_1,
             M3508,
@@ -112,6 +123,7 @@ class TestBench : public BaseRobot {
             test_motor_pos_PID
         }),
         chassis2(DJIMotor::config{
+            canbus1_dev,
             2,
             CANHandler::CANBUS_1,
             M3508,
@@ -120,6 +132,7 @@ class TestBench : public BaseRobot {
             test_motor_pos_PID
         }),
         chassis3(DJIMotor::config{
+            canbus1_dev,
             3,
             CANHandler::CANBUS_1,
             M3508,
@@ -128,6 +141,7 @@ class TestBench : public BaseRobot {
             test_motor_pos_PID
         }),
         chassis4(DJIMotor::config{
+            canbus1_dev,
             4,
             CANHandler::CANBUS_1,
             M3508,

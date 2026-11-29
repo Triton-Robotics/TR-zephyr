@@ -1,4 +1,4 @@
-// #include "stm32f446xx.h"
+
 #include "subsystems/ChassisSubsystem.h"
 #include "subsystems/ShooterSubsystem.h"
 #include <zephyr/drivers/i2c.h>
@@ -42,6 +42,7 @@ DJIMotor::config indexerConfig = {
     {0.032, 0.001, 0.0015}
 };
 
+/** 
 DJIMotor::config feederConfig = {
     canbus1,
     6,
@@ -51,6 +52,9 @@ DJIMotor::config feederConfig = {
     {3.3, 0.001, 0.0},
     {0.04, 0.001, 0.0015}
 };
+**/
+
+
 
 DJIMotor::config rightFlyConfig = {
     canbus1,
@@ -72,7 +76,7 @@ DJIMotor::config leftFlyConfig = {
 
 
 DJIMotor indexer(indexerConfig);
-DJIMotor feeder(feederConfig);
+//DJIMotor feeder(feederConfig);
 DJIMotor rightFlywheel(rightFlyConfig);
 DJIMotor leftFlywheel(leftFlyConfig);
 
@@ -155,7 +159,7 @@ int main(void)
 
 
     indexer_start_angle = indexer >> MULTITURNANGLE;
-    feeder_start_angle = feeder >> MULTITURNANGLE;
+    //feeder_start_angle = feeder >> MULTITURNANGLE;
 
     INDEXER_ANGLE = 0;
     indexer_target = static_cast<int>(indexer_start_angle + (INDEXER_TICKS_PER_SLOT * NUM_BALLS_SHOT));
@@ -210,7 +214,7 @@ int main(void)
                         indexer.setPosition(indexer_target);
                         // feeder.setPosition(feeder_target);
                         // indexer.setSpeed(750);
-                        feeder.setSpeed(200);
+                        //feeder.setSpeed(200);
 
                         printf("Backfeed complete, resuming position control\n");
                     }
@@ -226,7 +230,7 @@ int main(void)
                         indexer.setPosition(indexer_target);
                         // feeder.setPosition(feeder_target);
                         // indexer.setSpeed(750);
-                        feeder.setSpeed(200);
+                        //feeder.setSpeed(200);
                     }
                 }
             }
