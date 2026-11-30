@@ -48,6 +48,8 @@ public:
 
     void periodic(int curr_heat, int heat_limit);
 
+    float getPower();
+
 private:
     unsigned long shooter_time;
     unsigned long shooter_start_timer;

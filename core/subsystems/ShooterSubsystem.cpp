@@ -63,6 +63,10 @@ void ShooterSubsystem::reverseFlywheels() {
         }
 }
 
+float ShooterSubsystem::getPower() {
+    return indexer.getData(POWEROUT);
+}
+
 
 void ShooterSubsystem::setState(ShootState shoot_state)
 {
@@ -97,7 +101,7 @@ void ShooterSubsystem::periodic(int curr_heat, int heat_limit)
         // flywheelL.setPower(0);
         // flywheelR.setPower(0);
         
-        indexer.setPower(300);
+        indexer.setPower(150);
         shootReady = true;
         shooter_time = 0;
     }

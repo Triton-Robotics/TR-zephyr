@@ -20,6 +20,9 @@
 // LOG_MODULE_REGISTER(infantry, LOG_LEVEL_INF);   // This basically sets the log level of infantry to "INFormation"
                                                 // Infantry logs should be preceeded with "infantry"
 
+//Test Global Vars
+float INDEXER_POWEROUT = -1.0f;
+
 // Robot Constants
 constexpr float PITCH_LOWER_BOUND{-22.0};
 constexpr float PITCH_UPPER_BOUND{25.0};
@@ -260,9 +263,9 @@ class Infantry : public BaseRobot {
 
         turret_.setState(des_turret_state);
         shooter_.setState(des_shoot_state);
-
+        
         turret_.periodic(chassis_.getChassisSpeeds().vOmega * 60 / (2 * PI));
-
+        
         float lim = referee_.robot_status.chassis_power_limit;
 
         if (lim <= 0) {
@@ -274,7 +277,7 @@ class Infantry : public BaseRobot {
         chassis_.periodic(&imuAngles);
         shooter_.periodic(referee_.power_heat_data.shooter_17mm_1_barrel_heat,
                          referee_.robot_status.shooter_barrel_heat_limit);
-
+        INDEXER_POWEROUT = shooter_.getPower();
         // jetson comms
         set_jetson_state();
         jetson.write(stm_state);
