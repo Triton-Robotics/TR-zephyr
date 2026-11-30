@@ -63,8 +63,12 @@ void ShooterSubsystem::reverseFlywheels() {
         }
 }
 
-float ShooterSubsystem::getPower() {
+float ShooterSubsystem::getIndexerPower() {
     return indexer.getData(POWEROUT);
+}
+
+float ShooterSubsystem::getIndexerVelocity() {
+    return indexer.getData(VELOCITY);
 }
 
 

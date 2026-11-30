@@ -277,7 +277,8 @@ class Infantry : public BaseRobot {
         chassis_.periodic(&imuAngles);
         shooter_.periodic(referee_.power_heat_data.shooter_17mm_1_barrel_heat,
                          referee_.robot_status.shooter_barrel_heat_limit);
-        INDEXER_POWEROUT = shooter_.getPower();
+        INDEXER_POWEROUT = shooter_.getIndexerPower();
+        INDEXER_VELOCITY = shooter_.getIndexerVelocity();
         // jetson comms
         set_jetson_state();
         jetson.write(stm_state);
