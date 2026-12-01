@@ -22,6 +22,7 @@
 
 //Test Global Vars
 float INDEXER_POWEROUT = -1.0f;
+float INDEXER_VELOCITY = -1.0f;
 
 // Robot Constants
 constexpr float PITCH_LOWER_BOUND{-22.0};
