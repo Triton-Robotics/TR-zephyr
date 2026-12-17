@@ -496,6 +496,8 @@ void DJIMotor::updateOneMultiTurn(int canBus, int can_line, int motor_id, unsign
 
 void DJIMotor::zeroTicks() {
     tickOffset = static_cast<int16_t>(getData(ANGLE_RAW));
+    lastMotorAngle = 0;
+    multiTurn = 0;
 }
 
 float DJIMotor::getData(motorDataType data) {
@@ -506,7 +508,7 @@ float DJIMotor::getData(motorDataType data) {
         else if (data == VELOCITY) {
             return (float)(motorData[data]) * 2 * PI / 60;
         } else if(data == ANGLE) {
-            return (float)((motorData[data] - tickOffset + ENCODER_WRAP) % ENCODER_WRAP);
+            return (float)((motorData[ANGLE] - tickOffset + ENCODER_WRAP) % ENCODER_WRAP);
         }
         return (float)(motorData[data]);
     }
@@ -522,6 +524,10 @@ float DJIMotor::getData(motorDataType data) {
 
     else if(data == VELOCITY_RAW) {
         return (float)(motorData[VELOCITY]);  
+    } 
+
+    else if(data == ANGLE_RAW) {
+        return (float)(motorData[ANGLE]);
     } 
 
     return 0;

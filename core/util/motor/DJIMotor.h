@@ -11,7 +11,7 @@
 
 constexpr float M3508_GEAR_RATIO = 3591.0f / 187.0f;
 constexpr float M2006_GEAR_RATIO = 36.0f;
-constexpr int ENCODER_WRAP = 8193;
+constexpr int ENCODER_WRAP = 8192;
 
 constexpr int TICKS_REVOLUTION = 8192;
 constexpr int TIMEOUT_MS = 400;
@@ -98,7 +98,7 @@ public:
     // string buffer1Name = "";
     int buffer1[log_size];
     int buffer2[log_size];
-    long buffer3[log_size];
+    uint16_t buffer3[log_size];
     float buffer4[log_size];
     int buffer5[log_size];
     
@@ -108,6 +108,7 @@ public:
     bool printAngle = false;
 
     motorType type = NONE;
+    int16_t tickOffset = 0;
 
 
     explicit DJIMotor(bool isErroneousMotor = false);
@@ -195,7 +196,6 @@ private:
 
     //  angle | velocity | torque | temperature
     int16_t motorData[4] = {};
-    int16_t tickOffset = 0;
     float value = 0;
 
     int lastMotorAngle = 0;
