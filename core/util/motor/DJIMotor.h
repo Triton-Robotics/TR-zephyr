@@ -201,12 +201,13 @@ private:
     int lastMotorAngle = 0;
     float lastRps = 0;
     int integratedAngle = 0;
-    long lastIntegrationTime = -1;
+    uint16_t lastIntegrationTime = -1;
+    bool firstItteration = true;
 
     uint32_t timeOfLastFeedback = 0;
     uint32_t timeOfLastPID = 0;
 
-    static void updateOneMultiTurn(int canBus, int can_line, int motor_id, unsigned long time = now_us());
+    static void updateOneMultiTurn(int canBus, int can_line, int motor_id, uint16_t time, long bitrate);
     static void sendOneID(CANHandler::CANBus canBus, short sendIDindex, bool debug = false);
     void setOutput();
 

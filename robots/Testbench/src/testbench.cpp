@@ -35,19 +35,28 @@ const struct gpio_dt_spec led2_dev = GPIO_DT_SPEC_GET(DT_ALIAS(led2), gpios);
 const struct device *canbus1_dev = DEVICE_DT_GET(DT_NODELABEL(can1));
 const struct device *const counter_dev = DEVICE_DT_GET(DT_NODELABEL(timers3));
 
+
+// 83 pre whole rotation
+// Seems to be forwards is correct, backwards skips 2 (aka starts at 0 rotations, goes one rotation is 83 goes backwards is 2)
+// Not exactly 83 but close enough ykyk
 short constexpr MOTOR_ID = 7;
-int constexpr SWAP_TIME = 1000;
+int constexpr SWAP_TIME = 1000; //5000;
+int constexpr STARTUP_DELAY = 100;
 int time_ctrl = 0;
 int caseMulti = 0;
 int currDeltaAngle = 0;
 int lastMotorAngle = 0;
 int lastLastMotorAngle = 0;
 float current_motor_velocity = 0;
+float max_motor_velocity = 0;
+float min_motor_velocity = 0;
 float current_motor_multiturn = 0;
 float current_motor_multiturn_wrapped = 0;
 int current_motor_multiturn_rev = 0;
 float current_motor_angle = 0;
 long current_motor_power = 750;
+long desired_motor_power = 750; //7500; //1250;//750;
+int motor_direction = -1; // + is forwards, - is reverse
 bool go = true;
 unsigned long curr_time = 0;
 int max_speed = 0;
@@ -83,6 +92,8 @@ bool start_logging = false;
 bool end_logging = false;
 
 
+can_state state;
+can_bus_err_cnt err_cnt;
 
 CANHandler canHandler1_(canbus1_dev);
 
@@ -102,9 +113,15 @@ void periodic() {
     DJIMotor::getCanHandler(CANHandler::CANBUS_1)->readAllCan();
 
     current_motor_velocity = motorM3508.getData(VELOCITY);
+    float raw_current_motor_velocity = motorM3508.getData(VELOCITY_RAW);
     current_motor_multiturn = motorM3508.getData(MULTITURNANGLE);
     current_motor_multiturn_wrapped = (((int)current_motor_multiturn % 8192) + 8192) % 8192;
     current_motor_multiturn_rev = static_cast<int>(current_motor_multiturn/8192);
+    if(raw_current_motor_velocity < min_motor_velocity) {
+        min_motor_velocity = raw_current_motor_velocity;
+    } else if(raw_current_motor_velocity > max_motor_velocity) {
+        max_motor_velocity = raw_current_motor_velocity;
+    }
     current_motor_angle = motorM3508.getData(ANGLE);    
     curr_time = now_us();
 
@@ -127,22 +144,33 @@ void periodic() {
         buffer4[i] = motorM3508.buffer4[(motorM3508.log_index + i) % motorM3508.log_size];
         buffer5[i] = motorM3508.buffer5[(motorM3508.log_index + i) % motorM3508.log_size];
     }
+    
+    can_get_state(canbus1_dev, &state, &err_cnt);
 
     end_logging = !end_logging;
 
-    bool moveMotor = true;
-    
-    if(time_ctrl < SWAP_TIME && moveMotor) {
-        if(current_motor_power < 1000) {
+    bool moveMotor = false;
+    if(time_ctrl < STARTUP_DELAY) {
+        motorM3508.zeroTicks();
+        motorM3508.setPower(0);
+        DJIMotor::sendValues(true);
+    } else if(time_ctrl < STARTUP_DELAY + SWAP_TIME && moveMotor) {
+        if(current_motor_power < desired_motor_power) {
             current_motor_power = CLAMP(current_motor_power + 5, 0, 1000);
         }
         // 1 rotation
-        motorM3508.setPower(-current_motor_power);
+        motorM3508.setPower(motor_direction * current_motor_power);
         DJIMotor::sendValues(true);
     // } else if(time_ctrl < 6 * SWAP_TIME && time_ctrl > 5 * SWAP_TIME) {
     //     motorM3508.setPower(-current_motor_power);
     //     DJIMotor::sendValues(true);
     } else {
+        // printf("ANGLE %f\n", static_cast<double>(motorM3508.getData(ANGLE)));
+        // printf("RAW ANGLE %f\n", static_cast<double>(motorM3508.getData(ANGLE_RAW)));
+        // printf("TICKOFFSET %f\n", static_cast<double>(motorM3508.tickOffset));
+        // printf("CONVERSTION %d\n", static_cast<double>((float)((motorM3508.getData(ANGLE_RAW) - tickOffset + ENCODER_WRAP) % ENCODER_WRAP)));
+        // printf("CANBUS 1 BITRATE %d\n", DT_PROP_OR(DT_NODELABEL(can1), bitrate, -1));
+        // printf("CANBUS 2 BITRATE %d\n\n", DT_PROP_OR(canbus1_dev, bitrate, -1));
         motorM3508.setPower(0);
         DJIMotor::sendValues(true);
     }
@@ -167,12 +195,14 @@ int main(void)
         return -1;
     }
 
+    
     DJIMotor::setCanHandlers();
     DJIMotor::getCanHandler(CANHandler::CANBUS_1)->registerCallback(
-    0x201, 0x208, DJIMotor::getCanOneFeedback);
-
-    motorM3508.zeroTicks();
-
+        0x201, 0x208, DJIMotor::getCanOneFeedback);
+        
+    // k_sleep(K_MSEC(2000));
+    // DJIMotor::getCanHandler(CANHandler::CANBUS_1)->readAllCan();
+    // motorM3508.zeroTicks();
     while (true) {
         periodic();
         k_sleep(K_MSEC(2));

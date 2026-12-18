@@ -15,7 +15,7 @@ std::optional<CANHandler> DJIMotor::s_canHandlerInstances[2];
 DJIMotor::DJIMotor(bool isErroneousMotor) {
     canID_0 = -1;
     motorID_0 = -1;
-    canBus = CANHandler::NOBUS;
+    canBus = CANHandler::NOBUS; 
     value = 0;
     mode = OFF;
 
@@ -255,7 +255,9 @@ void DJIMotor::getCanRxFeedback(const struct device *dev, struct can_frame *msg)
                "IS NOT INITIALIZED.. WHY: \n",
                msg->id, canBus, can_line, motor_id);
     }
-    updateOneMultiTurn(canBus, can_line, motor_id, msg->timestamp);
+    updateOneMultiTurn(canBus, can_line, motor_id, msg->timestamp, DT_PROP_OR(
+        DT_NODELABEL(canBus == CANHandler::CANBUS_1 ? can1 : can2)
+        , bitrate, CONFIG_CAN_DEFAULT_BITRATE));
 }
 
 void DJIMotor::getCanOneFeedback(const struct can_frame *msg) {
@@ -292,7 +294,8 @@ void DJIMotor::getCanOneFeedback(const struct can_frame *msg) {
                "IS NOT INITIALIZED.. WHY: \n",
                msg->id, canBus, can_line, motor_id);
     }
-    updateOneMultiTurn(canBus, can_line, motor_id, msg->timestamp);
+
+    updateOneMultiTurn(canBus, can_line, motor_id, msg->timestamp, DT_PROP_OR(DT_NODELABEL(can1), bitrate, CONFIG_CAN_DEFAULT_BITRATE));
 }
 
 void DJIMotor::getCanTwoFeedback(const struct can_frame *msg) {
@@ -329,21 +332,20 @@ void DJIMotor::getCanTwoFeedback(const struct can_frame *msg) {
                "IS NOT INITIALIZED.. WHY: \n",
                msg->id, canBus, can_line, motor_id);
     }
-    updateOneMultiTurn(canBus, can_line, motor_id, msg->timestamp);
+    updateOneMultiTurn(canBus, can_line, motor_id, msg->timestamp, DT_PROP_OR(DT_NODELABEL(can2), bitrate, CONFIG_CAN_DEFAULT_BITRATE));
 }
 
 
 // Samples angle and updates multiturn angle to match angle and accounts for any
 //      wrap-arounds to keep a consistent count of multiturn angle 
-void DJIMotor::updateOneMultiTurn(int canBus, int can_line, int motor_id, unsigned long time) {
+void DJIMotor::updateOneMultiTurn(int canBus, int can_line, int motor_id, uint16_t time, long bitrate) {
     /** 
         8192 is encoder reading
         1/1000 is microsec to millisec
         integratedAngle = (-4096, 4096)
     **/
 
-    constexpr int Threshold = 4096; // From 0 to 8191
-    constexpr double time_threshold_ms = 1; 
+    constexpr int Threshold = 2048; // For slower speeds, what range from 0 ticks could potential be a wrap
 
     float raw_speed, raw_rps, cur_angle, last_angle, delta_angle;
     double dt_ms = 0;
@@ -359,20 +361,22 @@ void DJIMotor::updateOneMultiTurn(int canBus, int can_line, int motor_id, unsign
         delta_angle = cur_angle - last_angle;
         
         raw_speed = curMotor->getData(VELOCITY_RAW); // in rad/sec
-        raw_rps = raw_speed / 2.0 / PI;
+        raw_rps = raw_speed / 60.0f;
         
         // calculates delta time and handles first itteration setup
-        if (curMotor->lastIntegrationTime != -1) {
-            dt_ms = static_cast<double>(time - curMotor->lastIntegrationTime) / 1000.0d; // ms
-        } else {
+        if (curMotor->firstItteration) {
             curMotor->lastRps = raw_rps;
             curMotor->lastMotorAngle = cur_angle;
-            curMotor->lastIntegrationTime = static_cast<long>(time);
+            curMotor->lastIntegrationTime = time;
+            curMotor->firstItteration = false;
             return;
-        }
+        } else {        
+            // calculates delta time in ms and handles for rollover
+            // keep static_cast<uint16_t> as subtraction w/o casting auto converts to int32_t
+            dt_ms = static_cast<uint16_t>(time - curMotor->lastIntegrationTime) * 1.0e6 / bitrate / 1000.0;
+        }        
         
-        
-        if(dt_ms <= 0.0d) {
+        if(dt_ms <= 0.0) {
             return;
         }
 
@@ -383,7 +387,7 @@ void DJIMotor::updateOneMultiTurn(int canBus, int can_line, int motor_id, unsign
             by using pure encoder (low speeds have some trouble with velocity
             being accurate)
         */
-        if (fabsf(raw_rps) < 100.0f) {
+        if (fabsf(raw_rps) < 10.0f) {
             // negative wrap (pos -> neg)
             if (cur_angle > (ENCODER_WRAP - Threshold) && last_angle < Threshold) {
                 delta_angle -= ENCODER_WRAP;
@@ -409,6 +413,7 @@ void DJIMotor::updateOneMultiTurn(int canBus, int can_line, int motor_id, unsign
             via velocity * dt
         */
         else {
+            dt_ms = 1; // TEMP, IMPROVE LATER (TEMP TO SEE WHETHER ASSUMING CONSISTENT TIME IS GOOD OR NOT)
             float predictedRev = (curMotor->lastRps + raw_rps)/2.0f * (dt_ms / 1000);
             float actualRev = static_cast<float>(cur_angle)/ENCODER_WRAP;
             float lastRev = static_cast<float>(last_angle)/ENCODER_WRAP;       
@@ -424,7 +429,8 @@ void DJIMotor::updateOneMultiTurn(int canBus, int can_line, int motor_id, unsign
             else if (predictedRev > 0 && delta_angle < 0) { 
                 delta_angle += ENCODER_WRAP;
                 curMotor->high_speeds_pos_skip_log++;
-            } else {
+            } 
+            else {
                 curMotor->high_speeds_default_log++;
             }   
             
@@ -477,15 +483,15 @@ void DJIMotor::updateOneMultiTurn(int canBus, int can_line, int motor_id, unsign
             curMotor->multiTurn += delta_angle; 
         }
         
-        // Update new multiturn
+        // Save current info for next function call
         curMotor->lastMotorAngle = cur_angle;
         curMotor->lastRps = raw_rps;
-        curMotor->lastIntegrationTime = static_cast<long>(time);
+        curMotor->lastIntegrationTime = time;
 
-        // DATA LOGGING
+        // DATA LOGGING INFO
         curMotor->buffer1[curMotor->log_index] = curMotor->multiTurn;
         curMotor->buffer2[curMotor->log_index] = cur_angle;
-        curMotor->buffer3[curMotor->log_index] = static_cast<long>(time);
+        curMotor->buffer3[curMotor->log_index] = time;
         curMotor->buffer4[curMotor->log_index] = raw_speed;
         curMotor->buffer5[curMotor->log_index] = static_cast<int>(curMotor->multiTurn / ENCODER_WRAP);
         curMotor->log_index = (curMotor->log_index + 1) % curMotor->log_size;
@@ -528,7 +534,7 @@ float DJIMotor::getData(motorDataType data) {
 
     else if(data == ANGLE_RAW) {
         return (float)(motorData[ANGLE]);
-    } 
+    }
 
     return 0;
 }
