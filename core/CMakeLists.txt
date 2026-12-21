@@ -11,7 +11,6 @@ zephyr_library_sources(
     util/algorithms/WheelSpeeds.cpp
 
     # Comms Section
-    util/communications/CANMsg.h
     util/communications/CANHandler.h
     util/communications/DJIRemote2.cpp
     util/communications/ui/ui_g.cpp
