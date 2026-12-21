@@ -18,30 +18,9 @@ int MA4::init() {
     return 0;
 }
 
-// void MA4::on_capture(uint32_t period_cycles, uint32_t pulse_cycles, int status) {
-//     if (status != 0) { //Means that we're not ready 
-//         return;
-//     }
-
-//     uint64_t period_ns, pulse_ns;
-//     pwm_cycles_to_nsec(_pwm->dev, _pwm->channel, period_cycles, &period_ns);
-//     pwm_cycles_to_nsec(_pwm->dev, _pwm->channel, pulse_cycles, &pulse_ns);
-
-//     // Unit Conversion
-//     _period = period_ns / 1.0e6f;
-//     _pulsewidth = pulse_ns / 1.0e6f;
-// }
-
-// void MA4::on_capture(uint32_t period_cycles, uint32_t pulse_cycles, int status) {
-//     _cb_count++;                    
-//     // _last_status = status;        // Used for debugging
-//     if (status != 0 || period_cycles == 0) return;
-//     _duty = (float)pulse_cycles / (float)period_cycles;   
-// }
-
 // in MA4: volatile uint32_t _period_cycles = 0, _pulse_cycles = 0;
 void MA4::on_capture(uint32_t period_cycles, uint32_t pulse_cycles, int status) {
-    _cb_count++;
+    _cb_count+= 1; // Not using ++ since _cb_count is volatile
     _last_status = status;
     if (status != 0 || period_cycles == 0) return;
     _period_cycles = period_cycles;
@@ -111,32 +90,6 @@ float MA4::dutycycle() {
     return _pulsewidth / _period;
 }
 
-// void MA4::rise() {
-//     _period = chrono::duration_cast<chrono::microseconds>(_t.elapsed_time()).count() / 1000.0f;
-//     _t.reset();
-// }
-
-// void MA4::fall() {
-//     _pulsewidth = chrono::duration_cast<chrono::microseconds>(_t.elapsed_time()).count() / 1000.0f;
-// }
-
-// float MA4::getEncoderYawPosition() {
-//     static float filtered_yaw = 0.0f;
-//     float filter_alpha = 0.2f;  // 0.0-1.0: lower = more smoothing, higher = more responsive
-
-//     float duty_raw = dutycycle();
-//     float duty_min = 0.02943f;   // 2.943%
-//     float duty_max = 0.97058f;   // 97.058%
-
-//     //low pass filter 
-//     float yaw_position = (fabsf(((duty_raw - duty_min) / (duty_max - duty_min)) * 360.0f));
-//     filtered_yaw = filtered_yaw * (1.0f - filter_alpha) + yaw_position *  filter_alpha;
-//     // printf("%.2f\n",yaw_position);
-//     if (_invert) {
-//         return (360.0f - filtered_yaw);
-//     }
-//     return filtered_yaw;
-// }
 
 float MA4::encoderMovingAverage() {
     const int windowSize = 20;
