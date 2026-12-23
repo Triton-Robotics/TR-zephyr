@@ -45,6 +45,22 @@ struct WheelSpeeds
         LB *= scalar;
         RB *= scalar;
     }
+
+    float operator[](std::size_t index) const {
+        switch (index) {
+            case 0: 
+                return LF;
+            case 1: 
+                return RF;
+            case 2: 
+                return LB;
+            case 3:
+                return RB;
+            default:
+                printf("WARNING: YOU'RE INDEXING OUT OF BOUNDS ON WHEELSPEEDS");
+                return 0;
+        }
+    }
 };
 
 struct ChassisSpeeds
@@ -132,7 +148,9 @@ public:
         MECANUM
     };
 
-    float previousRPM[4] = {0, 0, 0, 0};
+    // float previousRPM[4] = {0, 0, 0, 0};
+
+    std::array<float, 4> previousRPM = {0,0,0,0};
 
     static float limitAcceleration(float desiredRPM, float previousRPM, int power);
 
@@ -350,8 +368,14 @@ public:
      */
     void updateYawPhaseFromEncoder();
 
-    DJIMotor LF, RF, LB, RB;
+    // DJIMotor LF, RF, LB, RB;
 private:
+
+    std::array<DJIMotor, 4> wheelMotors;
+    static constexpr std::array wheelOrder {
+        LEFT_FRONT, RIGHT_FRONT, LEFT_BACK, RIGHT_BACK
+    };
+
     DJIMotor *yaw = 0;
     MA4 *encoder = nullptr;
     float yawPhase;

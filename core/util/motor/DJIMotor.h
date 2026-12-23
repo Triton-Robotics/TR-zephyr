@@ -147,7 +147,7 @@ public:
     inline void setPositionOutputCap(double cap)                                                    { pidPosition.setOutputCap((float)cap); }
 
     inline void setSpeedPID(float kP, float kI, float kD)                                           { pidSpeed.setPID(kP, kI, kD); }
-    inline void setSpeedIntegralCap(double cap)                                                     { pidSpeed.setIntegralCap((float)cap); }
+    inline void setSpeedIntegralCap(float cap)                                                     { pidSpeed.setIntegralCap((float)cap); }
     inline void setSpeedDerivativeCap(double cap)                                                   { pidSpeed.setDerivativeCap((float)cap); }
     inline void setSpeedOutputCap(double cap)                                                       { pidSpeed.setOutputCap((float)cap); }
 

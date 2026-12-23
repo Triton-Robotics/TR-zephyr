@@ -7,20 +7,30 @@
  */
 ChassisSubsystem::ChassisSubsystem(const Config &config)
     : power_limit(60),
-      LF(config.left_front_can_id, CAN_BUS_TYPE, MOTOR_TYPE),
-      RF(config.right_front_can_id, CAN_BUS_TYPE, MOTOR_TYPE),
-      LB(config.left_back_can_id, CAN_BUS_TYPE, MOTOR_TYPE),
-      RB(config.right_back_can_id, CAN_BUS_TYPE, MOTOR_TYPE),
+    //   LF(config.left_front_can_id, CAN_BUS_TYPE, MOTOR_TYPE),
+    //   RF(config.right_front_can_id, CAN_BUS_TYPE, MOTOR_TYPE),
+    //   LB(config.left_back_can_id, CAN_BUS_TYPE, MOTOR_TYPE),
+    //   RB(config.right_back_can_id, CAN_BUS_TYPE, MOTOR_TYPE),
+    wheelMotors{
+        DJIMotor(config.left_front_can_id, CAN_BUS_TYPE, MOTOR_TYPE),
+        DJIMotor(config.right_front_can_id, CAN_BUS_TYPE, MOTOR_TYPE),
+        DJIMotor(config.left_back_can_id, CAN_BUS_TYPE, MOTOR_TYPE),
+        DJIMotor(config.right_back_can_id, CAN_BUS_TYPE, MOTOR_TYPE),
+    },
       encoder(config.encoder),
       yawPhase{config.yaw_initial_offset_ticks}, // change Yaw to CCW +, and ranges from 0 to 360
       imu(config.imu),
       chassis_radius(config.radius),
       FF_Ks(config.speed_pid_ff_ks)
 {
-    LF.outputCap = 16000; // DJIMotor class has a max outputCap: 16384
-    RF.outputCap = 16000;
-    LB.outputCap = 16000;
-    RB.outputCap = 16000;
+    // LF.outputCap = 16000; // DJIMotor class has a max outputCap: 16384
+    // RF.outputCap = 16000;
+    // LB.outputCap = 16000;
+    // RB.outputCap = 16000;
+
+    for (auto& motor: wheelMotors) {
+        motor.outputCap = 16000; 
+    }
 
     setOmniKinematics(config.radius);
     m_OmniKinematicsLimits.max_Vel = MAX_VEL; // m/s
@@ -67,25 +77,18 @@ float ChassisSubsystem::limitAcceleration(float desiredRPM, float previousRPM, i
         return 0;
     }
     
-    
     if (diff > maxAccel){   // if the difference is greater than the max acceleration
-
-
         if(power == 0) {
             return desiredRPM; // let robot do its thing b/c it wont take power
         }
-
         return previousRPM + maxAccel;
-
     }
     else if (diff < -maxAccel) {
         if(power == 0) {
             return desiredRPM; // let robot do its thing b/c it wont take power
         }
-
         return previousRPM - maxAccel;
     }
-
     else {
         return desiredRPM; // under acceleration cap
     }
@@ -184,17 +187,29 @@ float ChassisSubsystem::setWheelSpeeds(WheelSpeeds wheelSpeeds)
     int powers[4] = {0,0,0,0};
     uint32_t time = now_us();
 
+    for (size_t i = 0; i< 4; ++i) {
+        powers[i] = motorPIDtoPower(wheelOrder[i], wheelSpeeds[i], time - lastPIDTime);
+    }
 
-    powers[0] = motorPIDtoPower(LEFT_FRONT,wheelSpeeds.LF, (time - lastPIDTime));
-    powers[1] = motorPIDtoPower(RIGHT_FRONT,wheelSpeeds.RF, (time - lastPIDTime));
-    powers[2] = motorPIDtoPower(LEFT_BACK,wheelSpeeds.LB, (time - lastPIDTime));
-    powers[3] = motorPIDtoPower(RIGHT_BACK,wheelSpeeds.RB, (time - lastPIDTime));
+    // powers[0] = motorPIDtoPower(LEFT_FRONT,wheelSpeeds.LF, (time - lastPIDTime));
+    // powers[1] = motorPIDtoPower(RIGHT_FRONT,wheelSpeeds.RF, (time - lastPIDTime));
+    // powers[2] = motorPIDtoPower(LEFT_BACK,wheelSpeeds.LB, (time - lastPIDTime));
+    // powers[3] = motorPIDtoPower(RIGHT_BACK,wheelSpeeds.RB, (time - lastPIDTime));
+
+    std::array<float,4> wheelRpm;
     
+    float totalEstimatedWatts = 0;
+    for (size_t i = 0; i<4; ++i) {
+        wheelRpm[i] = limitAcceleration(wheelSpeeds[i], previousRPM[i], powers[i]);
+        previousRPM[i] = wheelRpm[i]; //Updating for next cycle
+        totalEstimatedWatts += estimatePowerWatts(wheelMotors[i].getData(TORQUE));
+    }
 
-    float LFrpm = limitAcceleration(wheelSpeeds.LF, previousRPM[0], powers[0]);
-    float RFrpm = limitAcceleration(wheelSpeeds.RF, previousRPM[1], powers[1]);
-    float LBrpm = limitAcceleration(wheelSpeeds.LB, previousRPM[2], powers[2]);
-    float RBrpm = limitAcceleration(wheelSpeeds.RB, previousRPM[3], powers[3]);
+
+    // float LFrpm = limitAcceleration(wheelSpeeds.LF, previousRPM[0], powers[0]);
+    // float RFrpm = limitAcceleration(wheelSpeeds.RF, previousRPM[1], powers[1]);
+    // float LBrpm = limitAcceleration(wheelSpeeds.LB, previousRPM[2], powers[2]);
+    // float RBrpm = limitAcceleration(wheelSpeeds.RB, previousRPM[3], powers[3]);
 
     // float LFrpm = wheelSpeeds.LF;
     // float RFrpm = wheelSpeeds.RF;
@@ -207,10 +222,10 @@ float ChassisSubsystem::setWheelSpeeds(WheelSpeeds wheelSpeeds)
     // float LBrpm = limitAcceleration(wheelSpeeds.LB, previousRPM[2], LB.getData(POWEROUT));
     // float RBrpm = limitAcceleration(wheelSpeeds.RB, previousRPM[3], RB.getData(POWEROUT));
 
-    previousRPM[0] = LFrpm;
-    previousRPM[1] = RFrpm;
-    previousRPM[2] = LBrpm;
-    previousRPM[3] = RBrpm;
+    // previousRPM[0] = LFrpm;
+    // previousRPM[1] = RFrpm;
+    // previousRPM[2] = LBrpm;
+    // previousRPM[3] = RBrpm;
 
     // Seems to be somewhat  redundant to do PID twice; HOWEVER, we should profile exactly how long the limit acceleration takes
 
@@ -220,35 +235,42 @@ float ChassisSubsystem::setWheelSpeeds(WheelSpeeds wheelSpeeds)
     // powers[3] = motorPIDtoPower(RIGHT_BACK,RBrpm, (time - lastPIDTime));
     // lastPIDTime = time;
 
-    int p1 = abs(powers[0]);
-    int p2 = abs(powers[1]);
-    int p3 = abs(powers[2]);
-    int p4 = abs(powers[3]);
+    // int p1 = abs(powers[0]);
+    // int p2 = abs(powers[1]);
+    // int p3 = abs(powers[2]);
+    // int p4 = abs(powers[3]);
 
-    // Ignore Warning, we're casting to ints anyway so its fine
-    int r1 = abs(getMotorSpeed(MotorLocation::LEFT_FRONT, RPM));
-    int r2 = abs(getMotorSpeed(MotorLocation::RIGHT_FRONT, RPM));
-    int r3 = abs(getMotorSpeed(MotorLocation::LEFT_BACK, RPM));
-    int r4 = abs(getMotorSpeed(MotorLocation::RIGHT_BACK, RPM));
+    // // Ignore Warning, we're casting to ints anyway so its fine
+    // int r1 = abs(getMotorSpeed(MotorLocation::LEFT_FRONT, RPM));
+    // int r2 = abs(getMotorSpeed(MotorLocation::RIGHT_FRONT, RPM));
+    // int r3 = abs(getMotorSpeed(MotorLocation::LEFT_BACK, RPM));
+    // int r4 = abs(getMotorSpeed(MotorLocation::RIGHT_BACK, RPM));
 
-    float totalEstimatedWatts = estimatePowerWatts(LF.getData(TORQUE))
-                               + estimatePowerWatts(RF.getData(TORQUE))
-                               + estimatePowerWatts(LB.getData(TORQUE))
-                               + estimatePowerWatts(RB.getData(TORQUE));
+    // float totalEstimatedWatts = estimatePowerWatts(LF.getData(TORQUE))
+    //                            + estimatePowerWatts(RF.getData(TORQUE))
+    //                            + estimatePowerWatts(LB.getData(TORQUE))
+    //                            + estimatePowerWatts(RB.getData(TORQUE));
+
+
 
     // A small epsilon in the denominator prevents division by zero when idle.
     constexpr float POWER_MARGIN_W = 10.0f;
     float scale = std::min(1.0f, power_limit / (totalEstimatedWatts + POWER_MARGIN_W));
     
-    LF.setPower(powers[0]*scale);
-    RF.setPower(powers[1]*scale);
-    LB.setPower(powers[2]*scale);
-    RB.setPower(powers[3]*scale);
+    for (size_t i = 0; i<4;++i) {
+        wheelMotors[i].setPower(powers[i]*scale);
+    }
 
-    p1 = fabsf(LF.getData(POWEROUT));
-    p2 = fabsf(RF.getData(POWEROUT));
-    p3 = fabsf(LB.getData(POWEROUT));
-    p4 = fabsf(RB.getData(POWEROUT));
+
+    // LF.setPower(powers[0]*scale);
+    // RF.setPower(powers[1]*scale);
+    // LB.setPower(powers[2]*scale);
+    // RB.setPower(powers[3]*scale);
+
+    // p1 = fabsf(LF.getData(POWEROUT));
+    // p2 = fabsf(RF.getData(POWEROUT));
+    // p3 = fabsf(LB.getData(POWEROUT));
+    // p4 = fabsf(RB.getData(POWEROUT));
 
     return scale;
 }
@@ -272,10 +294,9 @@ WheelSpeeds ChassisSubsystem::normalizeWheelSpeeds(WheelSpeeds wheelSpeeds) cons
 
 void ChassisSubsystem::setWheelPower(WheelSpeeds wheelPower)
 {
-    setMotorPower(LEFT_FRONT, wheelPower.LF);
-    setMotorPower(RIGHT_FRONT, wheelPower.RF);
-    setMotorPower(LEFT_BACK, wheelPower.LB);
-    setMotorPower(RIGHT_BACK, wheelPower.RB);
+    for (size_t i = 0; i<4; ++i) {
+        setMotorPower(wheelOrder[i], wheelPower[i]);
+    }
 }
 
 ChassisSpeeds ChassisSubsystem::getChassisSpeeds() const
@@ -388,13 +409,13 @@ DJIMotor &ChassisSubsystem::getMotor(MotorLocation location)
     switch (location)
     {
     case LEFT_FRONT:
-        return LF;
+        return wheelMotors[0];
     case RIGHT_FRONT:
-        return RF;
+        return wheelMotors[1];
     case LEFT_BACK:
-        return LB;
+        return wheelMotors[2];
     case RIGHT_BACK:
-        return RB;
+        return wheelMotors[3];
     }
     
     assert(false && "Invalid MotorLocation");
