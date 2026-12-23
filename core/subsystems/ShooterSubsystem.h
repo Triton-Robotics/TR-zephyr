@@ -18,6 +18,10 @@ constexpr int FEEDER_OFFSETS[3] = {0,
 constexpr int FEEDER_MOVES_PER_BURST = 3 * 3; 
 constexpr int FEEDER_TOLERANCE = static_cast<int>(FEEDER_TICKS_PER_DEG); 
 
+
+int feederHome = 0;
+int feederHomed = false;
+
 // enum for states
 enum ShootState {OFF, FLYWHEEL, SHOOT, JAM};
 
@@ -51,7 +55,6 @@ public:
         PID::config feeder_PID_pos;
         
 
-
         bool invert = false;
     };
 
@@ -62,6 +65,8 @@ public:
     void setFeederState(FeederState feeder_state);
 
     void moveFeederPosition(FeederState feeder_state);
+
+    void singleBurst(FeederState feeder_state);
 
     void periodic(int curr_heat, int heat_limit);
 
@@ -85,6 +90,8 @@ private:
 
     int shootTargetPosition;
     int backfeedPosition;
+
+    int feederTargetPosition;
     
 
     int jammed;

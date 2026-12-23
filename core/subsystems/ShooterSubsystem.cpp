@@ -93,6 +93,23 @@ void ShooterSubsystem::setFeederState(FeederState feeder_state){
 
 void ShooterSubsystem::moveFeederPosition(FeederState feeder_state){
     feeder.setPosition(60);
+    if (feeder_state == Feed1){
+        setFeederState(Feed2);
+    }
+    if (feeder_state == Feed2){
+        setFeederState(Feed3);
+    }
+    if (feeder_state == Feed3){
+        setFeederState(Feed1);
+    }
+}
+
+void ShooterSubsystem::singleBurst(FeederState feeder_state){
+    if (!feederHomed) {   // capture once so error doesn't build up across bursts
+        feederHome = feeder >> MULTITURNANGLE;
+        feederHomed = true;
+    }
+    
 }
 
 void ShooterSubsystem::periodic(int curr_heat, int heat_limit) 
@@ -127,6 +144,7 @@ void ShooterSubsystem::periodic(int curr_heat, int heat_limit)
         indexer.setPower(500);
         shootReady = true;
         shooter_time = 0;
+        setFeederState(Feed1);
     }
     else if (shoot == FLYWHEEL)
     {
@@ -139,6 +157,7 @@ void ShooterSubsystem::periodic(int curr_heat, int heat_limit)
     else if (shoot == SHOOT && shooter_type == BURST)
     {
         setFlywheels();
+        //Want to add feedder commands here
         
         if (abs(flywheelR >> VELOCITY) < fabs(FLYWHEEL_VELO * 0.75) || abs(flywheelL >> VELOCITY) < fabs(FLYWHEEL_VELO * 0.75)) {
             return;

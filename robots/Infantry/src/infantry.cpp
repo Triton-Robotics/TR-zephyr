@@ -130,7 +130,6 @@ ShooterSubsystem::config shooter_config = {
     FEEDER_PID_VEL,
     FEEDER_PID_POS,
     false, // invert
-    true   // has_feeder
 };
 
 // State variables
