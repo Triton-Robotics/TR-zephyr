@@ -1,5 +1,3 @@
-
-
 #pragma once
 
 #include <util/algorithms/PID.h>
@@ -14,6 +12,9 @@ constexpr int HERO_FLYWHEEL_VELO = 450;
 
 // enum for states
 enum ShootState {OFF, FLYWHEEL, SHOOT, JAM};
+
+//Todo give the feeder states more meaningful names 
+enum FeederState {Feed1, Feed2, Feed3}; // enum for the different possible feeder states
 
 // struct for config
 class ShooterSubsystem : public Subsystem
@@ -32,11 +33,15 @@ public:
         short flywheelL_id;
         short flywheelR_id;
         short indexer_id;
+        short feeder_id;
 
         PID::config flywheelL_PID;
         PID::config flywheelR_PID;
         PID::config indexer_PID_vel;
         PID::config indexer_PID_pos;
+        PID::config feeder_PID_vel;
+        PID::config feeder_PID_pos;
+        
 
 
         bool invert = false;
@@ -56,7 +61,7 @@ private:
     unsigned long shooter_start_timer;
     bool invert_flywheel;
 
-    DJIMotor flywheelL, flywheelR, indexer;
+    DJIMotor flywheelL, flywheelR, indexer, feeder;
 
     ShootState shoot;
     ShooterType shooter_type;
@@ -67,6 +72,7 @@ private:
 
     int shootTargetPosition;
     int backfeedPosition;
+    FeederState feederState;
 
     int jammed;
     int jamCurrTime;

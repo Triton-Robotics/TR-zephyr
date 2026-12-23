@@ -27,6 +27,15 @@ ShooterSubsystem::ShooterSubsystem(config cfg):
         "Indexer",
         cfg.indexer_PID_vel,
         cfg.indexer_PID_pos
+    }),
+    feeder({
+        cfg.can_device,
+        cfg.feeder_id,
+        cfg.canBus,
+        M2006,
+        "Feeder",
+        cfg.feeder_PID_vel,
+        cfg.feeder_PID_pos
     })
 {
     // initialize all other vars
@@ -37,6 +46,7 @@ ShooterSubsystem::ShooterSubsystem(config cfg):
     
     shooter_type = cfg.type;
     invert_flywheel = cfg.invert;
+    feederState = Feed1;
     shooter_time = now_us();
     shooter_start_timer = 0;
 }
