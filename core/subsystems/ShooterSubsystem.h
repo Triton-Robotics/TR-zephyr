@@ -10,13 +10,13 @@ constexpr int NUM_BALLS_SHOT = 3;
 constexpr int FLYWHEEL_VELO = 550;
 constexpr int HERO_FLYWHEEL_VELO = 450;
 
-// Feeder positions in motor encoder ticks, relative to the first position
+// Based off indexer magic numbers in infantry.cpp
 constexpr float FEEDER_TICKS_PER_DEG = 8192 * M2006_GEAR_RATIO / 360;
 constexpr int FEEDER_OFFSETS[3] = {0,
                                    static_cast<int>(90 * FEEDER_TICKS_PER_DEG),
                                    static_cast<int>(180 * FEEDER_TICKS_PER_DEG)};
-constexpr int FEEDER_MOVES_PER_BURST = 3 * 3; // 3 positions, 3 times each
-constexpr int FEEDER_TOLERANCE = static_cast<int>(FEEDER_TICKS_PER_DEG); // about 1 degree
+constexpr int FEEDER_MOVES_PER_BURST = 3 * 3; 
+constexpr int FEEDER_TOLERANCE = static_cast<int>(FEEDER_TICKS_PER_DEG); 
 
 // enum for states
 enum ShootState {OFF, FLYWHEEL, SHOOT, JAM};
