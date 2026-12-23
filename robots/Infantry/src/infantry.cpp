@@ -1,4 +1,5 @@
 // #include "stm32f446xx.h"
+#include "subsystems/ShooterSubsystem.h"
 #include <zephyr/drivers/i2c.h>
 #include <zephyr/drivers/pwm.h>
 #include <zephyr/kernel.h>
@@ -57,6 +58,9 @@ constexpr PID::config FLYWHEEL_R_PID = {7.1849, 0.000042634, 0};
 constexpr PID::config INDEXER_PID_VEL = {2.7, 0.001, 0};
 constexpr PID::config INDEXER_PID_POS = {0.1, 0, 0.001};
 
+constexpr PID::config FEEDER_PID_VEL = {0,0,0};
+constexpr PID::config FEEDER_PID_POS = {0,0,0};
+
 
 const struct device *gpio_devb = DEVICE_DT_GET(DT_NODELABEL(gpiob));
 const struct device *gpio_devc= DEVICE_DT_GET(DT_NODELABEL(gpioc));
@@ -107,6 +111,9 @@ TurretSubsystem::config turret_config = {
     PITCH_LOWER_BOUND,
     PITCH_UPPER_BOUND
 };
+
+//TODO: Figure out what ID this motor is usually set to for the feeder
+const short placeholderFeederMotorID = 7; 
 ShooterSubsystem::config shooter_config = {
     canbus2_dev,
     CANHandler::CANBUS_2,
@@ -115,17 +122,22 @@ ShooterSubsystem::config shooter_config = {
     2,
     4,
     6,
+    placeholderFeederMotorID, //TODO: Figure out what ID this motor is usually set to for the feeder
     FLYWHEEL_L_PID,
     FLYWHEEL_R_PID,
     INDEXER_PID_VEL,
     INDEXER_PID_POS,
-    false
+    FEEDER_PID_VEL,
+    FEEDER_PID_POS,
+    false, // invert
+    true   // has_feeder
 };
 
 // State variables
 ChassisSpeeds des_chassis_state;
 TurretSubsystem::TurretInfo des_turret_state;
 ShootState des_shoot_state;
+FeederState des_feeder_state;
 
 float pitch_desired_angle = 0.0;
 float yaw_desired_angle = 0.0;
@@ -263,7 +275,7 @@ class Infantry : public BaseRobot {
         }
 
         turret_.setState(des_turret_state);
-        shooter_.setState(des_shoot_state);
+        shooter_.setShooterState(des_shoot_state);
         
         turret_.periodic(chassis_.getChassisSpeeds().vOmega * 60 / (2 * PI));
         

@@ -46,7 +46,7 @@ ShooterSubsystem::ShooterSubsystem(config cfg):
     
     shooter_type = cfg.type;
     invert_flywheel = cfg.invert;
-    feederState = Feed1;
+    feed = Feed1;
     shooter_time = now_us();
     shooter_start_timer = 0;
 }
@@ -82,9 +82,17 @@ float ShooterSubsystem::getIndexerVelocity() {
 }
 
 
-void ShooterSubsystem::setState(ShootState shoot_state)
+void ShooterSubsystem::setShooterState(ShootState shoot_state)
 {
     shoot = shoot_state;
+}
+
+void ShooterSubsystem::setFeederState(FeederState feeder_state){
+    feed = feeder_state;
+}
+
+void ShooterSubsystem::moveFeederPosition(FeederState feeder_state){
+    feeder.setPosition(60);
 }
 
 void ShooterSubsystem::periodic(int curr_heat, int heat_limit) 

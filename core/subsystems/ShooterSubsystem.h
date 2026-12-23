@@ -10,6 +10,14 @@ constexpr int NUM_BALLS_SHOT = 3;
 constexpr int FLYWHEEL_VELO = 550;
 constexpr int HERO_FLYWHEEL_VELO = 450;
 
+// Feeder positions in motor encoder ticks, relative to the first position
+constexpr float FEEDER_TICKS_PER_DEG = 8192 * M2006_GEAR_RATIO / 360;
+constexpr int FEEDER_OFFSETS[3] = {0,
+                                   static_cast<int>(90 * FEEDER_TICKS_PER_DEG),
+                                   static_cast<int>(180 * FEEDER_TICKS_PER_DEG)};
+constexpr int FEEDER_MOVES_PER_BURST = 3 * 3; // 3 positions, 3 times each
+constexpr int FEEDER_TOLERANCE = static_cast<int>(FEEDER_TICKS_PER_DEG); // about 1 degree
+
 // enum for states
 enum ShootState {OFF, FLYWHEEL, SHOOT, JAM};
 
@@ -49,7 +57,11 @@ public:
 
     ShooterSubsystem(config configuration);
     
-    void setState(ShootState shoot_state);
+    void setShooterState(ShootState shoot_state);
+    
+    void setFeederState(FeederState feeder_state);
+
+    void moveFeederPosition(FeederState feeder_state);
 
     void periodic(int curr_heat, int heat_limit);
 
@@ -64,6 +76,7 @@ private:
     DJIMotor flywheelL, flywheelR, indexer, feeder;
 
     ShootState shoot;
+    FeederState feed;
     ShooterType shooter_type;
     
     int barrel_heat;
@@ -72,7 +85,7 @@ private:
 
     int shootTargetPosition;
     int backfeedPosition;
-    FeederState feederState;
+    
 
     int jammed;
     int jamCurrTime;
