@@ -97,7 +97,6 @@ public:
     static CANHandler* getCanHandler(CANHandler::CANBus bus) {
     return s_canHandlers[bus];
 }
-    static void getCanRxFeedback(const struct device *dev, struct can_frame *frame);
     static void getCanOneFeedback(const can_frame *frame);
     static void getCanTwoFeedback(const can_frame *frame);
 
@@ -162,6 +161,8 @@ private:
 
     static CANHandler* s_canHandlers[CAN_HANDLER_NUMBER];
     CANHandler::CANBus canBus = CANHandler::NOBUS;
+
+    void static getCanFeedback(CANHandler::CANBus bus, const can_frame& frame);
 
     short canID_0;              // canID - 1, because canID is 1-8, arrays are 0-7
     short motorID_0;            // physical motorID - 1

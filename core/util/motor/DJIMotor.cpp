@@ -1,6 +1,7 @@
 
 #include "DJIMotor.h"
 #include "CANHandler.h"
+#include <zephyr/sys/byteorder.h>
 
 
 // Here to prevent any linker errors, since these are static variables that need to be defined somewhere in the cpp
@@ -86,9 +87,7 @@ DJIMotor::~DJIMotor() {
 }
 
 void DJIMotor::setOutput() {
-    uint32_t time = now_us() * 1000.0f; 
-
-
+    uint32_t time = now_us() * 1000; 
 
     if (mode == SPD)
         powerOut = (short) calculateSpeedPID(value, getData(VELOCITY),
@@ -219,118 +218,168 @@ void DJIMotor::setCanHandlers() { //This sets the devices and the canhandlers
 }
 
 
-// TODO: Figure out if this can even be implemented cause it's kinda weird - Dil
-void DJIMotor::getCanRxFeedback(const struct device *dev, struct can_frame *msg) { 
-    int canBus = -1; //Initialize here so clangd doesn't warn
-    if (dev == DEVICE_DT_GET(DT_NODELABEL(can1))) canBus = CANHandler::CANBUS_1;
-    else if (dev == DEVICE_DT_GET(DT_NODELABEL(can2))) canBus = CANHandler::CANBUS_2;
-    int canID_0 = msg->id - 0x201;
+// // TODO: Figure out if this can even be implemented cause it's kinda weird - Dil
+// void DJIMotor::getCanRxFeedback(const struct device *dev, struct can_frame *msg) { 
+//     int canBus = -1; //Initialize here so clangd doesn't warn
+//     if (dev == DEVICE_DT_GET(DT_NODELABEL(can1))) canBus = CANHandler::CANBUS_1;
+//     else if (dev == DEVICE_DT_GET(DT_NODELABEL(can2))) canBus = CANHandler::CANBUS_2;
+//     int canID_0 = msg->id - 0x201;
 
-    // Find which motor line we are in (0x200, 0x1FF, 0x2FF)
-    int can_line = canID_0 / 4;
+//     // Find which motor line we are in (0x200, 0x1FF, 0x2FF)
+//     int can_line = canID_0 / 4;
 
-    // Find which motor it is
-    int motor_id = canID_0 % 4;
+//     // Find which motor it is
+//     int motor_id = canID_0 % 4;
 
-    // Update motor specific data
-    if (s_motorsExist[canBus][can_line][motor_id]) {
-        DJIMotor *motor = s_allMotors[canBus][canID_0 / 4][canID_0 % 4];
+//     // Update motor specific data
+//     if (s_motorsExist[canBus][can_line][motor_id]) {
+//         DJIMotor *motor = s_allMotors[canBus][canID_0 / 4][canID_0 % 4];
 
-        motor->motorData[ANGLE] =
-            static_cast<int16_t>(msg->data[0] << 8 | msg->data[1]);
-        motor->motorData[VELOCITY] =
-            static_cast<int16_t>(msg->data[2] << 8 | msg->data[3]);
-        motor->motorData[TORQUE] =
-            static_cast<int16_t>(msg->data[4] << 8 | msg->data[5]);
-        motor->motorData[TEMPERATURE] = static_cast<int16_t>(msg->data[6]);
-        motor->timeOfLastFeedback = now_us() / 1000;
+//         motor->motorData[ANGLE] =
+//             static_cast<int16_t>(msg->data[0] << 8 | msg->data[1]);
+//         motor->motorData[VELOCITY] =
+//             static_cast<int16_t>(msg->data[2] << 8 | msg->data[3]);
+//         motor->motorData[TORQUE] =
+//             static_cast<int16_t>(msg->data[4] << 8 | msg->data[5]);
+//         motor->motorData[TEMPERATURE] = static_cast<int16_t>(msg->data[6]);
+//         motor->timeOfLastFeedback = now_us() / 1000;
 
-        if (motor->motorData[TEMPERATURE] > 80)
-            printf("[WARNING] YOU HAVE A MOTOR [0x%x] ATTACHED THAT IS %d "
-                   "DEGREES CELSIUS ON BUS [%d] ID [%d], \"%s\" \n",
-                   msg->id, motor->motorData[TEMPERATURE], canBus + 1,
-                   motor->motorID_0 + 1, motor->name.c_str());
+//         if (motor->motorData[TEMPERATURE] > 80)
+//             printf("[WARNING] YOU HAVE A MOTOR [0x%x] ATTACHED THAT IS %d "
+//                    "DEGREES CELSIUS ON BUS [%d] ID [%d], \"%s\" \n",
+//                    msg->id, motor->motorData[TEMPERATURE], canBus + 1,
+//                    motor->motorID_0 + 1, motor->name.c_str());
 
-    } else if (initializedWarning) {
-        printf("[WARNING] YOU HAVE A MOTOR [0x%x] {%d}{%d}{%d} ATTACHED THAT "
-               "IS NOT INITIALIZED.. WHY: \n",
-               msg->id, canBus, can_line, motor_id);
-    }
-    updateOneMultiTurn(canBus, can_line, motor_id);
+//     } else if (initializedWarning) {
+//         printf("[WARNING] YOU HAVE A MOTOR [0x%x] {%d}{%d}{%d} ATTACHED THAT "
+//                "IS NOT INITIALIZED.. WHY: \n",
+//                msg->id, canBus, can_line, motor_id);
+//     }
+//     updateOneMultiTurn(canBus, can_line, motor_id);
+// }
+
+
+
+// void DJIMotor::getCanOneFeedback(const struct can_frame *msg) {
+//     int canBus = CANHandler::CANBUS_1; //Initialize here so clangd doesn't warn
+//     int canID_0 = msg->id - 0x201;
+
+//     // Find which motor line we are in (0x200, 0x1FF, 0x2FF)
+//     int can_line = canID_0 / 4;
+
+//     // Find which motor it is
+//     int motor_id = canID_0 % 4;
+
+//     // Update motor specific data
+//     if (s_motorsExist[canBus][can_line][motor_id]) {
+//         DJIMotor *motor = s_allMotors[canBus][canID_0 / 4][canID_0 % 4];
+
+//         motor->motorData[ANGLE] =
+//             static_cast<int16_t>(msg->data[0] << 8 | msg->data[1]);
+//         motor->motorData[VELOCITY] =
+//             static_cast<int16_t>(msg->data[2] << 8 | msg->data[3]);
+//         motor->motorData[TORQUE] =
+//             static_cast<int16_t>(msg->data[4] << 8 | msg->data[5]);
+//         motor->motorData[TEMPERATURE] = static_cast<int16_t>(msg->data[6]);
+//         motor->timeOfLastFeedback = now_us() / 1000;
+
+//         if (motor->motorData[TEMPERATURE] > 80)
+//             printf("[WARNING] YOU HAVE A MOTOR [0x%x] ATTACHED THAT IS %d "
+//                    "DEGREES CELSIUS ON BUS [%d] ID [%d], \"%s\" \n",
+//                    msg->id, motor->motorData[TEMPERATURE], canBus + 1,
+//                    motor->motorID_0 + 1, motor->name.c_str());
+
+//     } else if (initializedWarning) {
+//         printf("[WARNING] YOU HAVE A MOTOR [0x%x] {%d}{%d}{%d} ATTACHED THAT "
+//                "IS NOT INITIALIZED.. WHY: \n",
+//                msg->id, canBus, can_line, motor_id);
+//     }
+//     updateOneMultiTurn(canBus, can_line, motor_id);
+// }
+
+// void DJIMotor::getCanTwoFeedback(const struct can_frame *msg) {
+//     int canBus = CANHandler::CANBUS_2; //Initialize here so clangd doesn't warn
+//     int canID_0 = msg->id - 0x201;
+
+//     // Find which motor line we are in (0x200, 0x1FF, 0x2FF)
+//     int can_line = canID_0 / 4;
+
+//     // Find which motor it is
+//     int motor_id = canID_0 % 4;
+
+//     // Update motor specific data
+//     if (s_motorsExist[canBus][can_line][motor_id]) {
+//         DJIMotor *motor = s_allMotors[canBus][canID_0 / 4][canID_0 % 4];
+
+//         motor->motorData[ANGLE] =
+//             static_cast<int16_t>(msg->data[0] << 8 | msg->data[1]);
+//         motor->motorData[VELOCITY] =
+//             static_cast<int16_t>(msg->data[2] << 8 | msg->data[3]);
+//         motor->motorData[TORQUE] =
+//             static_cast<int16_t>(msg->data[4] << 8 | msg->data[5]);
+//         motor->motorData[TEMPERATURE] = static_cast<int16_t>(msg->data[6]);
+//         motor->timeOfLastFeedback = now_us() / 1000;
+
+//         if (motor->motorData[TEMPERATURE] > 80)
+//             printf("[WARNING] YOU HAVE A MOTOR [0x%x] ATTACHED THAT IS %d "
+//                    "DEGREES CELSIUS ON BUS [%d] ID [%d], \"%s\" \n",
+//                    msg->id, motor->motorData[TEMPERATURE], canBus + 1,
+//                    motor->motorID_0 + 1, motor->name.c_str());
+
+//     } else if (initializedWarning) {
+//         printf("[WARNING] YOU HAVE A MOTOR [0x%x] {%d}{%d}{%d} ATTACHED THAT "
+//                "IS NOT INITIALIZED.. WHY: \n",
+//                msg->id, canBus, can_line, motor_id);
+//     }
+//     updateOneMultiTurn(canBus, can_line, motor_id);
+// }
+
+void DJIMotor::getCanOneFeedback(const can_frame* frame) {
+    getCanFeedback(CANHandler::CANBUS_1, *frame);
 }
 
-void DJIMotor::getCanOneFeedback(const struct can_frame *msg) {
-    int canBus = CANHandler::CANBUS_1; //Initialize here so clangd doesn't warn
-    int canID_0 = msg->id - 0x201;
-
-    // Find which motor line we are in (0x200, 0x1FF, 0x2FF)
-    int can_line = canID_0 / 4;
-
-    // Find which motor it is
-    int motor_id = canID_0 % 4;
-
-    // Update motor specific data
-    if (s_motorsExist[canBus][can_line][motor_id]) {
-        DJIMotor *motor = s_allMotors[canBus][canID_0 / 4][canID_0 % 4];
-
-        motor->motorData[ANGLE] =
-            static_cast<int16_t>(msg->data[0] << 8 | msg->data[1]);
-        motor->motorData[VELOCITY] =
-            static_cast<int16_t>(msg->data[2] << 8 | msg->data[3]);
-        motor->motorData[TORQUE] =
-            static_cast<int16_t>(msg->data[4] << 8 | msg->data[5]);
-        motor->motorData[TEMPERATURE] = static_cast<int16_t>(msg->data[6]);
-        motor->timeOfLastFeedback = now_us() / 1000;
-
-        if (motor->motorData[TEMPERATURE] > 80)
-            printf("[WARNING] YOU HAVE A MOTOR [0x%x] ATTACHED THAT IS %d "
-                   "DEGREES CELSIUS ON BUS [%d] ID [%d], \"%s\" \n",
-                   msg->id, motor->motorData[TEMPERATURE], canBus + 1,
-                   motor->motorID_0 + 1, motor->name.c_str());
-
-    } else if (initializedWarning) {
-        printf("[WARNING] YOU HAVE A MOTOR [0x%x] {%d}{%d}{%d} ATTACHED THAT "
-               "IS NOT INITIALIZED.. WHY: \n",
-               msg->id, canBus, can_line, motor_id);
-    }
-    updateOneMultiTurn(canBus, can_line, motor_id);
+void DJIMotor::getCanTwoFeedback(const can_frame* frame) {
+    getCanFeedback(CANHandler::CANBUS_2, *frame);
 }
 
-void DJIMotor::getCanTwoFeedback(const struct can_frame *msg) {
-    int canBus = CANHandler::CANBUS_2; //Initialize here so clangd doesn't warn
-    int canID_0 = msg->id - 0x201;
+void DJIMotor::getCanFeedback(CANHandler::CANBus bus,const can_frame& frame) {
+    constexpr uint32_t firstFeedbackId = 0x201;
+    constexpr int groupCount = 3;
+    constexpr int motorsPerGroup = 4; 
+    constexpr uint32_t endFeedbackId = firstFeedbackId + (groupCount * motorsPerGroup);
+    constexpr uint8_t minFeedbackBytes = 7;
 
-    // Find which motor line we are in (0x200, 0x1FF, 0x2FF)
-    int can_line = canID_0 / 4;
+    if (frame.id < firstFeedbackId || frame.id >= endFeedbackId 
+        || frame.dlc < minFeedbackBytes) {
+            return;
+        }
+    
+    const int slot = static_cast<int>(frame.id - firstFeedbackId);
+    const int group = slot / motorsPerGroup;
+    const int index = slot % motorsPerGroup;
 
-    // Find which motor it is
-    int motor_id = canID_0 % 4;
-
-    // Update motor specific data
-    if (s_motorsExist[canBus][can_line][motor_id]) {
-        DJIMotor *motor = s_allMotors[canBus][canID_0 / 4][canID_0 % 4];
-
-        motor->motorData[ANGLE] =
-            static_cast<int16_t>(msg->data[0] << 8 | msg->data[1]);
-        motor->motorData[VELOCITY] =
-            static_cast<int16_t>(msg->data[2] << 8 | msg->data[3]);
-        motor->motorData[TORQUE] =
-            static_cast<int16_t>(msg->data[4] << 8 | msg->data[5]);
-        motor->motorData[TEMPERATURE] = static_cast<int16_t>(msg->data[6]);
-        motor->timeOfLastFeedback = now_us() / 1000;
-
-        if (motor->motorData[TEMPERATURE] > 80)
-            printf("[WARNING] YOU HAVE A MOTOR [0x%x] ATTACHED THAT IS %d "
-                   "DEGREES CELSIUS ON BUS [%d] ID [%d], \"%s\" \n",
-                   msg->id, motor->motorData[TEMPERATURE], canBus + 1,
-                   motor->motorID_0 + 1, motor->name.c_str());
-
-    } else if (initializedWarning) {
-        printf("[WARNING] YOU HAVE A MOTOR [0x%x] {%d}{%d}{%d} ATTACHED THAT "
-               "IS NOT INITIALIZED.. WHY: \n",
-               msg->id, canBus, can_line, motor_id);
+    if (!s_motorsExist[bus][group][index]) {
+        if (initializedWarning) {
+            printf("[WARNING] Motor [0x%x] on bus %d is not initialized.\n",
+                   static_cast<unsigned int>(frame.id), bus + 1);
+        }
+        return;
     }
-    updateOneMultiTurn(canBus, can_line, motor_id);
+
+    auto& motor = *s_allMotors[bus][group][index];
+    motor.motorData[ANGLE] = static_cast<int16_t>(sys_get_be16(&frame.data[0]));
+    motor.motorData[VELOCITY] = static_cast<int16_t>(sys_get_be16(&frame.data[2]));
+    motor.motorData[TORQUE] = static_cast<int16_t>(sys_get_be16(&frame.data[4]));
+    motor.motorData[TEMPERATURE] = frame.data[6];
+    motor.timeOfLastFeedback = now_us() / 1000;
+
+    if (motor.motorData[TEMPERATURE] > 80) {
+        printf("[WARNING] Motor [0x%x] on bus %d, ID %d, \"%s\" is at %d C.\n",
+               static_cast<unsigned int>(frame.id), bus + 1, motor.motorID_0 + 1,
+               motor.name.c_str(), motor.motorData[TEMPERATURE]);
+    }
+
+    updateOneMultiTurn(bus, group, index);
 }
 
 // TODO: Fix again
