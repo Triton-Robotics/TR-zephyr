@@ -10,18 +10,6 @@ constexpr int NUM_BALLS_SHOT = 3;
 constexpr int FLYWHEEL_VELO = 550;
 constexpr int HERO_FLYWHEEL_VELO = 450;
 
-// Based off indexer magic numbers in infantry.cpp
-constexpr float FEEDER_TICKS_PER_DEG = 8192 * M2006_GEAR_RATIO / 360;
-constexpr int FEEDER_OFFSETS[3] = {0,
-                                   static_cast<int>(90 * FEEDER_TICKS_PER_DEG),
-                                   static_cast<int>(180 * FEEDER_TICKS_PER_DEG)};
-constexpr int FEEDER_MOVES_PER_BURST = 3 * 3; 
-constexpr int FEEDER_TOLERANCE = static_cast<int>(FEEDER_TICKS_PER_DEG); 
-
-
-int feederHome = 0;
-int feederHomed = false;
-
 // enum for states
 enum ShootState {OFF, FLYWHEEL, SHOOT, JAM};
 
@@ -64,9 +52,7 @@ public:
     
     void setFeederState(FeederState feeder_state);
 
-    void moveFeederPosition(FeederState feeder_state);
-
-    void singleBurst(FeederState feeder_state);
+    void updateFeeder();
 
     void periodic(int curr_heat, int heat_limit);
 
@@ -91,8 +77,9 @@ private:
     int shootTargetPosition;
     int backfeedPosition;
 
-    int feederTargetPosition;
-    
+    int feederHome = 0;
+    bool feederHomed = false;
+    int feederMovesLeft = 0;
 
     int jammed;
     int jamCurrTime;

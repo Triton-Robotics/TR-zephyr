@@ -2,6 +2,13 @@
 #include "util/motor/DJIMotor.h"
 #include <util/algorithms/general_functions.h>
 
+// Based off indexer magic numbers
+constexpr float FEEDER_TICKS_PER_DEG = 8192 * M2006_GEAR_RATIO / 360;
+constexpr int FEEDER_OFFSETS[3] = {0, static_cast<int>(90 * FEEDER_TICKS_PER_DEG), static_cast<int>(180 * FEEDER_TICKS_PER_DEG)};
+constexpr int FEEDER_MOVES_PER_BURST = 3*3; 
+constexpr int FEEDER_TOLERANCE = static_cast<int>(FEEDER_TICKS_PER_DEG); 
+
+
 ShooterSubsystem::ShooterSubsystem(config cfg):
     flywheelL({
         cfg.can_device,
@@ -91,26 +98,24 @@ void ShooterSubsystem::setFeederState(FeederState feeder_state){
     feed = feeder_state;
 }
 
-void ShooterSubsystem::moveFeederPosition(FeederState feeder_state){
-    feeder.setPosition(60);
-    if (feeder_state == Feed1){
-        setFeederState(Feed2);
+/**
+ * Updates the feeder position based on the current feeder state.
+ * Ensures the feeder is homed before attempting to move.
+ */
+void ShooterSubsystem::updateFeeder(){
+    if (!feederHomed) {
+        return;
     }
-    if (feeder_state == Feed2){
-        setFeederState(Feed3);
+
+    int target = feederHome + FEEDER_OFFSETS[feed];
+    if (feederMovesLeft > 0 && abs((feeder >> MULTITURNANGLE) - target) <= FEEDER_TOLERANCE) {
+        if (--feederMovesLeft > 0) {
+            feed = static_cast<FeederState>((feed + 1) % 3);
+        }
     }
-    if (feeder_state == Feed3){
-        setFeederState(Feed1);
-    }
+    feeder.setPosition(feederHome + FEEDER_OFFSETS[feed]);
 }
 
-void ShooterSubsystem::singleBurst(FeederState feeder_state){
-    if (!feederHomed) {   // capture once so error doesn't build up across bursts
-        feederHome = feeder >> MULTITURNANGLE;
-        feederHomed = true;
-    }
-    
-}
 
 void ShooterSubsystem::periodic(int curr_heat, int heat_limit) 
 {
@@ -133,6 +138,9 @@ void ShooterSubsystem::periodic(int curr_heat, int heat_limit)
     barrel_heat = curr_heat;
     barrel_heat_limit = heat_limit;
 
+    // Runs before the branches below so the early flywheel return can't skip it
+    updateFeeder();
+
     if (shoot == OFF) 
     {
         flywheelL.setSpeed(0);
@@ -145,6 +153,7 @@ void ShooterSubsystem::periodic(int curr_heat, int heat_limit)
         shootReady = true;
         shooter_time = 0;
         setFeederState(Feed1);
+        feederMovesLeft = 0;
     }
     else if (shoot == FLYWHEEL)
     {
@@ -157,7 +166,6 @@ void ShooterSubsystem::periodic(int curr_heat, int heat_limit)
     else if (shoot == SHOOT && shooter_type == BURST)
     {
         setFlywheels();
-        //Want to add feedder commands here
         
         if (abs(flywheelR >> VELOCITY) < fabs(FLYWHEEL_VELO * 0.75) || abs(flywheelL >> VELOCITY) < fabs(FLYWHEEL_VELO * 0.75)) {
             return;
@@ -169,9 +177,18 @@ void ShooterSubsystem::periodic(int curr_heat, int heat_limit)
             // heat limit
             if(barrel_heat_limit < 10 || barrel_heat < barrel_heat_limit - 40) {
                 shootReady = false; // Cant shoot twice immediately
-
                 shootTargetPosition = (8192 * M2006_GEAR_RATIO / 9 * NUM_BALLS_SHOT) + (indexer>>MULTITURNANGLE);
                 backfeedPosition = (indexer>>MULTITURNANGLE) - (8192 * M2006_GEAR_RATIO / 9 * NUM_BALLS_SHOT);
+
+                // Feeder must be resting at position 1 the first time this runs
+                if (!feederHomed) {
+                    feederHome = feeder >> MULTITURNANGLE;
+                    feederHomed = true;
+                }
+                if (feederMovesLeft == 0) {
+                    feed = Feed2;
+                    feederMovesLeft = FEEDER_MOVES_PER_BURST;
+                }
             }
         }
 
