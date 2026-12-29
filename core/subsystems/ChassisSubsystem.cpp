@@ -36,9 +36,6 @@ ChassisSubsystem::ChassisSubsystem(const Config &config)
     m_OmniKinematicsLimits.max_Vel = MAX_VEL; // m/s
     m_OmniKinematicsLimits.max_vOmega = 8; // rad/s
 
-    PEAK_POWER_ALL = 10000;
-    PEAK_POWER_SINGLE = 8000;
-
 
 //    LF.setSpeedPID(2, 0, 0);
 //    RF.setSpeedPID(2, 0, 0);
@@ -72,14 +69,14 @@ float ChassisSubsystem::limitAcceleration(float desiredRPM, float previousRPM, i
     float maxAccel = 100;
     float diff = desiredRPM - previousRPM;
 
-    
-    if ((desiredRPM > 0 && previousRPM < 0) || (desiredRPM < 0 && previousRPM > 0)) { // if robot trying to sudden change direction
+    // if robot trying to sudden change direction
+    if ((desiredRPM > 0 && previousRPM < 0) || (desiredRPM < 0 && previousRPM > 0)) { 
         return 0;
     }
     
-    if (diff > maxAccel){   // if the difference is greater than the max acceleration
+    if (diff > maxAccel){   
         if(power == 0) {
-            return desiredRPM; // let robot do its thing b/c it wont take power
+            return desiredRPM; 
         }
         return previousRPM + maxAccel;
     }
@@ -92,68 +89,6 @@ float ChassisSubsystem::limitAcceleration(float desiredRPM, float previousRPM, i
     else {
         return desiredRPM; // under acceleration cap
     }
-}
-
-float ChassisSubsystem::p_theory(int LeftFrontPower, int RightFrontPower, int LeftBackPower, int RightBackPower, int LeftFrontRpm, int RightFrontRpm, int LeftBackRpm, int RightBackRpm){
-    float krpm2 = 0.000000000616869908524917;
-    float kpwr2 = 2.8873053310419543e-26;
-    float kboth = 0.00000000679867734389254;
-    float a = 0.019247609510979;
-
-
-    float p1 =  (kboth * LeftFrontPower * LeftFrontRpm) +  (krpm2 * LeftFrontRpm * LeftFrontRpm) +  (kpwr2 * LeftFrontPower * LeftFrontPower) + a;
-    float p2 =  (kboth * RightFrontPower * RightFrontRpm) +  (krpm2 * RightFrontRpm * RightFrontRpm) +  (kpwr2 * RightFrontPower * RightFrontPower) + a;
-    float p3 =  (kboth * LeftBackPower * LeftBackRpm) +  (krpm2 * LeftBackRpm * LeftBackRpm) +  (kpwr2 * LeftBackPower * LeftBackPower) + a;
-    float p4 =  (kboth * RightBackPower * RightBackRpm) +  (krpm2 * RightBackRpm * RightBackRpm) +  (kpwr2 * RightBackPower * RightBackPower) + a;
-    
-    float p_tot = p1 + p2 + p3 + p4; 
-
-    float A = 224.9;
-    float B = 215.8;
-    float C = 0.7955;
-
-    float p_tot_c = (A * p_tot * p_tot) + (B * p_tot) + C;
-
-    return p_tot_c;
-}
-
-float ChassisSubsystem::Bisection(int LeftFrontPower, int RightFrontPower, int LeftBackPower, int RightBackPower, int LeftFrontRpm, int RightFrontRpm, int LeftBackRpm, int RightBackRpm, float chassisPowerLimit) {
-    float scale = 0.5; // initial scale
-    float precision = 0.25; // initial precision
-    float powerInit = p_theory(LeftFrontPower, RightFrontPower, LeftBackPower, RightBackPower, LeftFrontRpm, RightFrontRpm, LeftBackRpm, RightBackRpm);
-
-
-    if (powerInit > chassisPowerLimit) {
-
-        float powerScaled = p_theory(LeftFrontPower*scale, RightFrontPower*scale, LeftBackPower*scale, RightBackPower*scale, LeftFrontRpm, RightFrontRpm, LeftBackRpm, RightBackRpm);
-        
-        for (int i = 0; i < 6; i++) {
-            
-            // if (abs(powerScaled - chassisPowerLimit) < 0.1) {
-            //     printf("ppppp \n");
-            //     break;
-            // }
-            if (powerScaled > chassisPowerLimit) {
-                scale = scale - precision;
-                precision = precision / 2;
-                powerScaled = p_theory(LeftFrontPower*scale, RightFrontPower*scale, LeftBackPower*scale, RightBackPower*scale, LeftFrontRpm, RightFrontRpm, LeftBackRpm, RightBackRpm);
-                // printf("powerScaled Down: %f\n", powerScaled);
-            }
-
-            else { // power is low enough
-                scale = scale + precision;
-                precision = precision / 2;
-                powerScaled = p_theory(LeftFrontPower*scale, RightFrontPower*scale, LeftBackPower*scale, RightBackPower*scale, LeftFrontRpm, RightFrontRpm, LeftBackRpm, RightBackRpm);
-                // printf("powerScaled Up: %f\n", powerScaled);
-            }
-        }
-        return scale;
-    }
-
-    else {
-        return 1;
-    }
-
 }
 
 float ChassisSubsystem::estimatePowerWatts(int torqueCounts)
@@ -521,22 +456,6 @@ void ChassisSubsystem::setOmniKinematicsLimits(float max_Vel, float max_vOmega)
 
 //NEW STUFF FROM THIS PAPER: https://research.ijcaonline.org/volume113/number3/pxc3901586.pdf
 
-// void ChassisSubsystem::setOmniKinematics(float radius)
-// {
-//     float SQRT_2 = sqrt(2);
-//     m_OmniKinematics.r1x = -sqrt(radius);
-//     m_OmniKinematics.r1y = sqrt(radius);
-
-//     m_OmniKinematics.r2x = sqrt(radius);
-//     m_OmniKinematics.r2y = sqrt(radius);
-
-//     m_OmniKinematics.r3x = -sqrt(radius);
-//     m_OmniKinematics.r3y = -sqrt(radius);
-
-//     m_OmniKinematics.r4x = sqrt(radius);
-//     m_OmniKinematics.r4y = -sqrt(radius);
-// }
-
 void ChassisSubsystem::setOmniKinematics(float radius, HOLONOMIC_MODE mode)
 {
     if (mode == OMNI) {
@@ -580,27 +499,6 @@ WheelSpeeds ChassisSubsystem::chassisSpeedsToWheelSpeeds(ChassisSpeeds chassisSp
             (-chassisSpeeds.vX + chassisSpeeds.vY - chassisSpeeds.vOmega * ((m_OmniKinematics.r4x) + (m_OmniKinematics.r4y)))};
 }
 
-// ChassisSpeeds ChassisSubsystem::wheelSpeedsToChassisSpeeds(WheelSpeeds wheelSpeeds)
-// {
-//     Eigen::MatrixXd Inv_K(4, 3);
-//     float coef = 1 / sqrt(2);
-//     Inv_K << coef, coef, coef * ((m_OmniKinematics.r1x) - (m_OmniKinematics.r1y)),
-//         coef, -coef, -coef * ((m_OmniKinematics.r2x) + (m_OmniKinematics.r2y)),
-//         -coef, coef, coef * ((m_OmniKinematics.r3x) + (m_OmniKinematics.r3y)),
-//         -coef, -coef, -coef * ((m_OmniKinematics.r4x) - (m_OmniKinematics.r4y));
-//     Eigen::MatrixXd FWD_K(3, 4);
-//     FWD_K = Inv_K.completeOrthogonalDecomposition().pseudoInverse();
-//     // printf("[%.1f %.1f %.1f %.1f\n%.1f %.1f %.1f %.1f\n%.1f %.1f %.1f %.1f]\n", 
-//     //     FWD_K(0,0), FWD_K(0,1), FWD_K(0,2), FWD_K(0,3), 
-//     //     FWD_K(1,0), FWD_K(1,1), FWD_K(1,2), FWD_K(1,3), 
-//     //     FWD_K(2,0), FWD_K(2,1), FWD_K(2,2), FWD_K(2,3));
-//     Eigen::MatrixXd WS(4, 1);
-//     WS << wheelSpeeds.LF, wheelSpeeds.RF, wheelSpeeds.LB, wheelSpeeds.RB;
-//     Eigen::MatrixXd CS(3, 1);
-//     CS = FWD_K * WS;
-//     return {CS(0, 0), CS(1, 0), CS(2, 0)};
-// }
-
 ChassisSpeeds ChassisSubsystem::wheelSpeedsToChassisSpeeds(WheelSpeeds wheelSpeeds)
 {
     float dist = chassis_radius/sqrtf(2);
@@ -609,7 +507,6 @@ ChassisSpeeds ChassisSubsystem::wheelSpeedsToChassisSpeeds(WheelSpeeds wheelSpee
     float vOmega = (-wheelSpeeds.LF - wheelSpeeds.RF - wheelSpeeds.LB - wheelSpeeds.RB) / (4*(2 * dist));
     return {vX, vY, vOmega};
 }
-
 
 void ChassisSubsystem::setMotorPower(MotorLocation location, float power)
 {
@@ -664,61 +561,6 @@ bool ChassisSubsystem::setOdomReference() {
     imuOdom = imuAngles.yaw;
     return true;
 }
-
-// float ChassisSubsystem::getEncoderYawPosition() {
-//     if (encoder == nullptr) {
-//         return -1.0f;  // Encoder not available
-//     }
-
-//     static float filtered_yaw = 0.0f;
-//     float filter_alpha = 0.2f;  // 0.0-1.0: lower = more smoothing, higher = more responsive
-
-//     float duty_raw = 360 - encoder->dutycycle();
-//     float duty_min = 0.02943f;   // 2.943%
-//     float duty_max = 0.97058f;   // 97.058%
-
-//     //low pass filter 
-//     float yaw_position = (float)(abs(((duty_raw - duty_min) / (duty_max - duty_min)) * 360.0));
-//     filtered_yaw = filtered_yaw * (1.0f - filter_alpha) + yaw_position *  filter_alpha;
-//     // printf("%.2f\n",yaw_position);
-//     return filtered_yaw;
-// }
-
-// float ChassisSubsystem::encoderMovingAverage() {
-//     const int windowSize = 20;
-//     static float readings[windowSize] = {0};
-//     static int index = 0;
-//     static bool filled = false;
-
-//     float newReading = getEncoderYawPosition();
-//     if (newReading < 0) {
-//         return -1.0f; // Encoder not available
-//     }
-
-//     readings[index] = newReading;
-//     index = (index + 1) % windowSize;
-//     if (index == 0) {
-//         filled = true;
-//     }
-
-//     float sum = 0.0;
-//     float result = 0.0;
-
-//     if (filled) {
-//         for (int i = 0; i < windowSize; i++) {
-//             sum += readings[i];
-//         }
-//         result = sum / windowSize;
-//     } else {
-//         for (int i = 0; i < index; i++) {
-//             sum += readings[i];
-//         }
-//         result = sum / index;
-//     }
-//     // printf("%.2f\n",result);
-//     return result;
-
-// }
 
 void ChassisSubsystem::updateYawPhaseFromEncoder() {
     float encoder_reading = 360 - encoder->encoderMovingAverage();

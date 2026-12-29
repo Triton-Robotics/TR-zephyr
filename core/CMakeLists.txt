@@ -6,9 +6,7 @@ zephyr_library_sources(
     # Algo Section
     util/algorithms/general_functions.cpp
     util/algorithms/PID.cpp
-    util/algorithms/ChassisSpeeds.cpp
     util/algorithms/mbedMutex.cpp
-    util/algorithms/WheelSpeeds.cpp
 
     # Comms Section
     util/communications/CANHandler.h

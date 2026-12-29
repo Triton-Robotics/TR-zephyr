@@ -53,9 +53,9 @@ struct Matrix {
     ) const {
         Matrix<Rows, OtherCols, T> result{};
 
-        for (std::size_t i = 0; i < Rows; ++i) {
+        for (std::size_t i = 0; i < Rows; ++i) { 
             for (std::size_t j = 0; j < OtherCols; ++j) {
-                for (std::size_t k = 0; k < Cols; ++k) {
+                for (std::size_t k = 0; k < Cols; ++k) { // Iterates thru dot product terms
                     result(i, j) += data[i][k] * rhs(k, j);
                 }
             }
