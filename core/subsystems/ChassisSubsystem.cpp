@@ -193,7 +193,7 @@ float ChassisSubsystem::setWheelSpeeds(WheelSpeeds wheelSpeeds)
     float scale = std::min(1.0f, power_limit / (totalEstimatedWatts + POWER_MARGIN_W));
     
     for (size_t i = 0; i<4;++i) {
-        wheelMotors[i].setPower(powers[i]*scale);
+        wheelMotors[i].setPower(static_cast<int>(static_cast<float>(powers[i])*scale));
     }
 
 
@@ -460,7 +460,7 @@ void ChassisSubsystem::setOmniKinematics(float radius, HOLONOMIC_MODE mode)
 {
     if (mode == OMNI) {
 
-        float SQRT_2 = sqrt(2);
+        float SQRT_2 = sqrtf(2);
         
         m_OmniKinematics.r1x = radius/SQRT_2;
         m_OmniKinematics.r1y = radius/SQRT_2;
