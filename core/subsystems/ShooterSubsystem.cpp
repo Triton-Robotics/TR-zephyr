@@ -104,18 +104,19 @@ void ShooterSubsystem::periodic(int curr_heat, int heat_limit)
         flywheelR.setSpeed(0);
         // flywheelL.setPower(0);
         // flywheelR.setPower(0);       
-        setFlywheels();
+        // setFlywheels();
         
-        indexer.setPower(500);
+        
+        // indexer.setPower(500);
         shootReady = true;
         shooter_time = 0;
     }
     else if (shoot == FLYWHEEL)
     {
-        setFlywheels();
+        // setFlywheels();
 
         indexer.pidSpeed.feedForward = 0;
-        indexer.setPower(400);
+        indexer.setPower(800);
         shootReady = true;
     }
     else if (shoot == SHOOT && shooter_type == BURST)
