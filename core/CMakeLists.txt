@@ -1,5 +1,11 @@
 # Explicitly name it because otherwise Zephyr appends _ to the beginning because we're up a level on the directory
 zephyr_library_named(core)
+target_compile_options(core PRIVATE
+    -Wall
+    -Wextra
+    -Wunused-but-set-variable
+    -Wformat-zero-length
+    )
 target_link_libraries(core PRIVATE kernel)
 add_dependencies(core zephyr_generated_headers)
 zephyr_library_sources(
