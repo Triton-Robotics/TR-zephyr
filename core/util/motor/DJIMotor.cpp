@@ -87,11 +87,11 @@ DJIMotor::~DJIMotor() {
 }
 
 void DJIMotor::setOutput() {
-    uint32_t time = now_us() * 1000; 
+    uint32_t time = now_us() * 1000.0f;
 
     if (mode == SPD)
         powerOut = (short) calculateSpeedPID(value, getData(VELOCITY),
-                                     static_cast<double>(time - timeOfLastPID));
+                                     static_cast<float>(time - timeOfLastPID));
 
     else if (mode == POS)
         if (!useAbsEncoder)
