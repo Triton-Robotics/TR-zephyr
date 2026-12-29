@@ -6,7 +6,7 @@
 #include "stm32f446xx.h"
 #include "util/communications/DJIRemote2.h"
 #include "util/communications/referee/ref_serial.h"
-#include <util/communications/mbedDigitalOut.cpp>
+#include <util/communications/mbedDigitalOut.h>
 #include "util/motor/DJIMotor.h"
 #include <subsystems/ChassisSubsystem.h>
 #include <subsystems/TurretSubsystem.h>
@@ -65,7 +65,7 @@ class BaseRobot {
     // joystick tolerance
     double tolerance = 0.05;
     // Keyboard Driving
-    float mult = 0.7;
+    float mult = 0.7f;
     float omega_speed = 0;
     float max_linear_vel = 0;
 

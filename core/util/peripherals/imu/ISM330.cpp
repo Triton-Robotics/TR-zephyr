@@ -16,12 +16,12 @@ static constexpr float accelConversion = accelRangeScale * g / 1000.0f; // The a
 static constexpr float gyroConversion = gyroRangeScale * dpsToRad / 1000.0f;   // The conversion factor from raw to rad/s
 
 
-static constexpr uint8_t ISM330_CHIP_ID = 0x6B;   // Expected WHO_AM_I
+static constexpr uint8_t ISM330_CHIP_ID = 0x6B;   // Expected WHO_AM_I // NOLINT(clang-diagnostic-unused-const-variable)
 static const uint8_t WhoAmIReg[] = {0x0F};
 
 //Reading and Write Addresses
-static constexpr int readAddr = 0b1101010;
-static constexpr int writeAddr = 0b1101010;
+static constexpr int readAddr = 0b1101010; // NOLINT(clang-diagnostic-unused-const-variable)
+static constexpr int writeAddr = 0b1101010; // NOLINT(clang-diagnostic-unused-const-variable)
 
 static const uint8_t SWRST[] = {0x12,0x01}; // Software Reset command
 static const uint8_t xEnable[] = {0x10, 0x7A}; // Enable accelerometer at 833Hz, +/-4g
@@ -30,12 +30,12 @@ static const uint8_t gEnable[] = {0x11, 0x7C}; // Enable gyroscope at 833Hz, 200
 //static const uint8_t gEnableMax[] = {0x11, 0xAC}; // Enable gyroscope at 833Hz, 2000dps, with low pass filter
 
 // Accelerometer and gyro register definitions
-static constexpr uint8_t CTRL1_XL = 0x10;
-static constexpr uint8_t CTRL2_G  = 0x11;
+static constexpr uint8_t CTRL1_XL = 0x10; // NOLINT(clang-diagnostic-unused-const-variable)
+static constexpr uint8_t CTRL2_G  = 0x11; // NOLINT(clang-diagnostic-unused-const-variable)
 static constexpr uint8_t CTRL3_C  = 0x12;
-static constexpr uint8_t CTRL4_C  = 0x13;
+static constexpr uint8_t CTRL4_C  = 0x13; // NOLINT(clang-diagnostic-unused-const-variable)
 static constexpr uint8_t CTRL6_C  = 0x15;
-static constexpr uint8_t STATUS_REG = 0x1E;
+static constexpr uint8_t STATUS_REG = 0x1E; // NOLINT(clang-diagnostic-unused-const-variable)
 static const uint8_t gReg[] = {0x22,0x23,0x24,0x25,0x26,0x27}; //Gyro Register values
 static const uint8_t xReg[] = {0x28,0x29,0x2A, 0x2B, 0x2C, 0x2D,}; //Accel Register Values
 static const uint8_t tReg[] = {0x20, 0x21}; //Temperature register values
@@ -68,7 +68,7 @@ bool ISM330::begin(float prop_gain, float int_gain) noexcept //TODO: Currently w
         printf("SWRST write failed: %d\r\n", ret);
         return false;
     }
-    k_sleep(K_MSEC(100));
+    k_msleep(100);
 
     ret = i2c_write_dt(&i2c_, xEnable, sizeof(xEnable));
     ret |= i2c_write_dt(&i2c_, gEnable, sizeof(gEnable));
@@ -102,7 +102,7 @@ void ISM330::calibrate() noexcept
     // Throw out first few readings
     for (int i = 0; i < 500; i++) {
         readAGraw();
-        k_sleep(K_MSEC(1));
+        k_msleep(1);
     }
 
     // Simple calibration routine, just takes 1000 readings and averages them to find bias values for accel and gyro
@@ -121,7 +121,7 @@ void ISM330::calibrate() noexcept
         wxBias += raw_data.gx;
         wyBias += raw_data.gy;
         wzBias += raw_data.gz;
-        k_sleep(K_MSEC(1));
+        k_msleep(1);
     }
 
     axBias /= 5000.0f;
@@ -149,8 +149,8 @@ void ISM330::calibrate() noexcept
 
 void ISM330::reset() noexcept
 {
-    writeReg(SWRST, sizeof(SWRST));
-    k_sleep(K_MSEC(100));
+    writeReg(SWRST, sizeof(SWRST)); 
+    k_msleep(100);
 }
 
 // ------------------- SENSOR READOUT -------------------
@@ -293,7 +293,7 @@ float ISM330::gyroTempOffset(float temp) {
 // If we need speed later, we can always switch to the approx
 float ISM330::invSqrt(float x) 
 { 
-    return 1/sqrt(x);
+    return 1/sqrtf(x);
 
     //For easy access later, here's the approx
 
@@ -342,7 +342,7 @@ void ISM330::initQuaternionFromAccel()
         axSum += raw.ax * accelConversion;
         aySum += raw.ay * accelConversion;
         azSum += raw.az * accelConversion;
-        k_sleep(K_MSEC(1));
+        k_msleep(1);
     }
 
     float ax = axSum / samples;

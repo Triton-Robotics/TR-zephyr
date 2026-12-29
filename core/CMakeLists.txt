@@ -3,8 +3,11 @@ zephyr_library_named(core)
 target_compile_options(core PRIVATE
     -Wall
     -Wextra
-    -Wunused-but-set-variable
-    -Wformat-zero-length
+    -Wshadow
+    -Wconversion
+    -Wsign-conversion
+    -Wdouble-promotion
+    -Wformat=2
     )
 target_link_libraries(core PRIVATE kernel)
 add_dependencies(core zephyr_generated_headers)

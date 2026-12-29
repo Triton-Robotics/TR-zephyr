@@ -120,7 +120,7 @@ float MA4::encoderMovingAverage() {
         for (int i = 0; i < index; i++) {
             sum += readings[i];
         }
-        result = sum / index;
+        result = sum / static_cast<float>(index);
     }
     // printf("%.2f\n",result);
     return result;

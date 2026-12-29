@@ -67,7 +67,7 @@ uint8_t Jetson::calculateLRC(const char *data, size_t length) {
 }
 
 // TODO implement SPI here
-int Jetson::readIO(char *buff, int buff_size) {
+int Jetson::readIO(char *buff, size_t buff_size) {
     return jetsonSerial.read(buff, buff_size);
 }
 
@@ -77,7 +77,7 @@ int Jetson::readIOReadable() { return jetsonSerial.readable(); }
 void Jetson::readThread() {
     int constexpr BUFF_SIZE = 512;
     char buff[BUFF_SIZE];
-    int buff_tail = 0;
+    size_t buff_tail = 0;
 
     while (1) {
         if (readIOReadable()) {
@@ -142,7 +142,7 @@ void Jetson::readThread() {
 }
 
 // TODO add spi support here
-int Jetson::writeIO(char *buff, int write_size) {
+int Jetson::writeIO(char *buff, size_t write_size) {
     return jetsonSerial.write(buff, write_size);
 }
 

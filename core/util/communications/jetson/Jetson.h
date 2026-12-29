@@ -80,8 +80,8 @@ class Jetson {
     Mutex mutex_read_;
     Mutex mutex_write_;
 
-    int writeIO(char *buff, int write_size);
-    int readIO(char *buff, int buff_size);
+    int writeIO(char *buff, size_t write_size);
+    int readIO(char *buff, size_t buff_size);
     int readIOReadable();
 
     // BufferedSerial *bcJetson;

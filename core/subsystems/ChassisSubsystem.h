@@ -87,10 +87,10 @@ class ChassisSubsystem
 public:
     
     struct Config {
-        int left_front_can_id;
-        int right_front_can_id;
-        int left_back_can_id;
-        int right_back_can_id;
+        short int left_front_can_id;
+        short int right_front_can_id;
+        short int left_back_can_id;
+        short int right_back_can_id;
 
         const float radius;
         const float speed_pid_ff_ks;

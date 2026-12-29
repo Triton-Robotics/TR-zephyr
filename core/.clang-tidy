@@ -1,0 +1,8 @@
+Checks: >
+  -*,
+  clang-diagnostic-*,
+  bugprone-use-after-move,
+  bugprone-sizeof-expression,
+  performance-unnecessary-copy-initialization,
+  modernize-use-override
+HeaderFilterRegex: '/core/'

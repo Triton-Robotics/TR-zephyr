@@ -46,10 +46,10 @@ ChassisSubsystem::ChassisSubsystem(const Config &config)
     // LB.setSpeedPID(3, 0, 0);
     // RB.setSpeedPID(3 , 0, 0);
 
-    pid_LF.setPID(3.38, 0, 0);
-    pid_RF.setPID(3.38, 0, 0);
-    pid_LB.setPID(3.38, 0, 0);
-    pid_RB.setPID(3.38, 0, 0);
+    pid_LF.setPID(3.38f, 0, 0);
+    pid_RF.setPID(3.38f, 0, 0);
+    pid_LB.setPID(3.38f, 0, 0);
+    pid_RB.setPID(3.38f, 0, 0);
     pid_align.setPID(5, 0.0, 0.5);
     pid_align.setOutputCap(1000);
     yaw_velo_gain = 100;
@@ -137,7 +137,7 @@ float ChassisSubsystem::setWheelSpeeds(WheelSpeeds wheelSpeeds)
     for (size_t i = 0; i<4; ++i) {
         wheelRpm[i] = limitAcceleration(wheelSpeeds[i], previousRPM[i], powers[i]);
         previousRPM[i] = wheelRpm[i]; //Updating for next cycle
-        totalEstimatedWatts += estimatePowerWatts(wheelMotors[i].getData(TORQUE));
+        totalEstimatedWatts += estimatePowerWatts(static_cast<int>(wheelMotors[i].getData(TORQUE)));
     }
 
 
