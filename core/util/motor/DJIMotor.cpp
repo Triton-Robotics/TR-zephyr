@@ -87,7 +87,7 @@ DJIMotor::~DJIMotor() {
 }
 
 void DJIMotor::setOutput() {
-    uint32_t time = now_us() * 1000.0f;
+    uint32_t time = static_cast<uint32_t>(static_cast<float>(now_us()) / 1000.0f); // this should now properly convert to ms
 
     if (mode == SPD)
         powerOut = (short) calculateSpeedPID(value, getData(VELOCITY),
@@ -96,12 +96,12 @@ void DJIMotor::setOutput() {
     else if (mode == POS)
         if (!useAbsEncoder)
             powerOut = (short) calculatePositionPID(value, getData(MULTITURNANGLE),
-                                     static_cast<double>(time - timeOfLastPID));
+                                     static_cast<float>(time - timeOfLastPID));
 
         else
             powerOut = (short) calculatePeriodicPosition(
                 static_cast<float>(calculateDeltaPhase(value, getData(ANGLE))),
-                static_cast<double>(time - timeOfLastPID));
+                static_cast<float>(time - timeOfLastPID));
 
     else if (mode == POW)
         powerOut = (short) value;
