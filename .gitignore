@@ -1,6 +1,7 @@
 # ignore west and zephyr folders
 .west/
 bootloader/
+doc/reqmgmt/
 modules/
 tools/
 zephyr/
