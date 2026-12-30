@@ -1,0 +1,13 @@
+CompileFlags:
+  Remove:
+    - -mfp16-format=ieee
+    - -mtp=soft
+    - -specs=picolibc.specs
+    - -fno-reorder-functions
+Diagnostics:
+  ClangTidy:
+    Add:
+      - bugprone-use-after-move
+      - bugprone-sizeof-expression
+      - performance-unnecessary-copy-initialization
+      - modernize-use-override

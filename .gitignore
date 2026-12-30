@@ -13,8 +13,7 @@ zephyr/
 .vscode/
 compile_commands.json
 
-# ignore clangd
-.clangd
+# ignore clangd cache
 .cache/
 
 # ignore builds

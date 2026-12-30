@@ -202,7 +202,7 @@ float PID::calculatePeriodic(float error, float dt_ms)
 
     lastError = error;
     limitOutput(PIDCalc);
-    return static_cast<int>(PIDCalc);
+    return PIDCalc;
 }
 
 void PID::limitErrorIntegral()
