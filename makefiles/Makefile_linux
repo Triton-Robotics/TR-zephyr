@@ -41,3 +41,10 @@ testbench-build-clean: testbench-build
 
 testbench-flash: testbench-build
 	$(JLINK) -device STM32F446RE -if SWD -speed 4000 -CommanderScript JLink/flashTestbench.jlink
+
+TIDY ?= clang-tidy-18
+TIDY_VERBOSE ?= 0
+
+.PHONY: tidy-core
+tidy-core:
+	python3 core/tidy-core.py --run "$(TIDY)" "$(TIDY_VERBOSE)"

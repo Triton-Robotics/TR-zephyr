@@ -5,6 +5,8 @@
 
 namespace Time {
 
+    namespace Literals = std::chrono_literals; // This adds s, ms, us literal suffixes
+
     using Seconds = std::chrono::duration<float>;
     using Milliseconds = std::chrono::milliseconds;
     using Microseconds = std::chrono::microseconds;
@@ -27,7 +29,7 @@ namespace Time {
     using Point = Clock::time_point;
     using Duration = Clock::duration;
 
-    inline Point now() noexcept {
+    inline Point now_us() noexcept {
         return Clock::now();
     }
 } // namespace Time

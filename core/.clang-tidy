@@ -4,5 +4,11 @@ Checks: >
   bugprone-use-after-move,
   bugprone-sizeof-expression,
   performance-unnecessary-copy-initialization,
-  modernize-use-override
+  modernize-use-override,
+  clang-analyzer-*,
+  bugprone-unchecked-optional-access,
+  bugprone-implicit-widening-of-multiplication-result,
+  bugprone-branch-clone,
+  performance-unnecessary-value-param,
+  performance-type-promotion-in-math-fn
 HeaderFilterRegex: '/core/'
