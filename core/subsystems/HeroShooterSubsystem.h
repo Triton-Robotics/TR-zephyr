@@ -3,6 +3,7 @@
 #pragma once
 
 #include <util/algorithms/PID.h>
+#include <util/algorithms/Time.h>
 #include <util/communications/CANHandler.h>
 #include <util/motor/DJIMotor.h>
 #include "Subsystem.h"
@@ -45,7 +46,7 @@ public:
     DJIMotor flywheelL, flywheelR, indexer, feeder;
 
 private:
-    uint64_t shooter_time;
+    Time::Point shooter_time;
     bool invert_flywheel;
 
 

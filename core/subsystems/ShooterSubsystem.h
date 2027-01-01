@@ -1,8 +1,7 @@
-
-
 #pragma once
 
 #include <util/algorithms/PID.h>
+#include <util/algorithms/Time.h>
 #include <util/communications/CANHandler.h>
 #include <util/motor/DJIMotor.h>
 #include "Subsystem.h"
@@ -49,8 +48,8 @@ public:
     void periodic(int curr_heat, int heat_limit);
 
 private:
-    unsigned long shooter_time;
-    unsigned long shooter_start_timer;
+    Time::Point shooter_time;
+    Time::Point shooter_start_timer;
     bool invert_flywheel;
 
     DJIMotor flywheelL, flywheelR, indexer;
@@ -66,7 +65,7 @@ private:
     int backfeedPosition;
 
     int jammed;
-    int jamCurrTime;
+    Time::Point jamCurrTime;
 
     void setFlywheels();
     void reverseFlywheels();

@@ -37,8 +37,8 @@ ShooterSubsystem::ShooterSubsystem(config cfg):
     
     shooter_type = cfg.type;
     invert_flywheel = cfg.invert;
-    shooter_time = now_us();
-    shooter_start_timer = 0;
+    shooter_time = Time::now();
+    shooter_start_timer = Time::Point{};
 }
 
 void ShooterSubsystem::setFlywheels() {
@@ -72,17 +72,18 @@ void ShooterSubsystem::setState(ShootState shoot_state)
 void ShooterSubsystem::periodic(int curr_heat, int heat_limit) 
 {
     // // These first 3 if statements do dedicated unjamming at start up
-    // if (shooter_start_timer == 0) {
-    //     shooter_start_timer = now_us();
+    // if (shooter_start_timer == Time::Point{}) {
+    //     shooter_start_timer = Time::now();
     // }
     // // My code is a lil funny but this statement runs after the 3rd if, it just "vomits" the ball out if stuck; I thought writing like this would make it slightly more optimized
-    // if ((now_us() - shooter_start_timer) > 4000000 && (now_us() - shooter_start_timer) < 5000000) { // For first 4 seconds, reverse flywheels to prevent jamming
+    // const auto startupElapsed = Time::now() - shooter_start_timer;
+    // if (startupElapsed > Time::Milliseconds{4000} && startupElapsed < Time::Milliseconds{5000}) {
     //     setFlywheels();
     //     return;
     // }
     // // For first 4 seconds, the flywheels reverse so that the ball backs up. Be aware that the head should face down.
     // // If the head is facing up the ball isn't vomited out, and could re-jam if you turn the head down w/o shooting first
-    // else if ((now_us() - shooter_start_timer) < 4000000) { 
+    // else if (startupElapsed < Time::Milliseconds{4000}) {
     //     reverseFlywheels();
     //     return;
     // }
@@ -99,7 +100,7 @@ void ShooterSubsystem::periodic(int curr_heat, int heat_limit)
         
         indexer.setPower(0);
         shootReady = true;
-        shooter_time = 0;
+        shooter_time = Time::Point{};
     }
     else if (shoot == FLYWHEEL)
     {
@@ -150,12 +151,12 @@ void ShooterSubsystem::periodic(int curr_heat, int heat_limit)
 
                 // if (!jammed) {
                 //     // First time entering — record the start time
-                //     jamCurrTime = now_us();
+                //     jamCurrTime = Time::now();
                 //     jammed = 1;
                 // }
 
                 // // Check if 250ms have elapsed since we entered the jam state
-                // if (now_us() - jamCurrTime > 250000) {
+                // if (Time::now() - jamCurrTime > Time::Milliseconds{250}) {
                 //     jammed = 0;
                 // }
 
@@ -188,25 +189,25 @@ void ShooterSubsystem::periodic(int curr_heat, int heat_limit)
         if (!jammed) {
             // First time entering — record the start time
             printf("BACKFEED TIME\n");
-            jamCurrTime = now_us();
+            jamCurrTime = Time::now();
             jammed = 1;
 
             // Immediately reverse flywheels
             reverseFlywheels();
         }
-        if (now_us() - jamCurrTime < 150000) { //Reverse Indexer for 150ms 
-                indexer.pidSpeed.feedForward = (-(indexer>>VELOCITY) / 4788.0f) * 630 * 6; 
-                //indexer.setSpeed(-60 * M2006_GEAR_RATIO);
-                indexer.setPosition(backfeedPosition);
-            }
-                
-        else if (now_us() - jamCurrTime > 150000) { // After 150ms, reset flywheel
+        using namespace Time::Literals;
+        const auto elapsed = Time::now() - jamCurrTime;
+        if (elapsed < 150ms) {
+            indexer.pidSpeed.feedForward = (-(indexer >> VELOCITY) / 4788.0f) * 630 * 6;
+            //indexer.setSpeed(-60 * M2006_GEAR_RATIO);
+            indexer.setPosition(backfeedPosition);
+        } else if (elapsed > 150ms) {
             setFlywheels();
-                }
-        if (now_us() - jamCurrTime > 200000) { // After 200ms, go back to normal
+        }
+        if (elapsed > 200ms) {
             jammed = 0;
         } 
     }
 
-    shooter_time = now_us();
+    shooter_time = Time::now();
 }
