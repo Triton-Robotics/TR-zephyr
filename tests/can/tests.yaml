@@ -1,0 +1,6 @@
+tests:
+  tr.communications.can:
+    platform_allow:
+      - native_sim/native/64
+    tags: can
+    timeout: 30
