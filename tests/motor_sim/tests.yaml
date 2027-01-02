@@ -1,0 +1,6 @@
+tests:
+  tr.motor.closed_loop:
+    platform_allow:
+      - native_sim/native/64
+    tags: [can, motor, simulation]
+    timeout: 30

@@ -24,3 +24,5 @@ build/
 
 # ignore makefile
 Makefile
+
+AGENTS.md

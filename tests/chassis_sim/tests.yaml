@@ -1,0 +1,6 @@
+tests:
+  tr.sim.chassis:
+    platform_allow:
+      - native_sim/native/64
+    tags: [chassis, motor, can, simulation]
+    timeout: 30
