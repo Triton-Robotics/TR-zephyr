@@ -98,7 +98,11 @@ void HeroShooterSubsystem::periodic(int curr_heat, int heat_limit)
             flywheelR.setSpeed(-HERO_FLYWHEEL_VELO);
         }
 
-        if (abs(flywheelR >> VELOCITY) < fabs(HERO_FLYWHEEL_VELO * 0.75) || abs(flywheelL >> VELOCITY) < fabs(HERO_FLYWHEEL_VELO * 0.75)) {
+        if (!flywheelR.isConnected() || !flywheelL.isConnected() ||
+            abs(flywheelR >> VELOCITY) < fabs(HERO_FLYWHEEL_VELO * 0.75) ||
+            abs(flywheelL >> VELOCITY) < fabs(HERO_FLYWHEEL_VELO * 0.75)) {
+            feeder.setPower(0);
+            indexer.setPower(0);
             return;
         }
 

@@ -114,7 +114,10 @@ void ShooterSubsystem::periodic(int curr_heat, int heat_limit)
     {
         setFlywheels();
         
-        if (abs(flywheelR >> VELOCITY) < fabs(FLYWHEEL_VELO * 0.75) || abs(flywheelL >> VELOCITY) < fabs(FLYWHEEL_VELO * 0.75)) {
+        if (!flywheelR.isConnected() || !flywheelL.isConnected() ||
+            abs(flywheelR >> VELOCITY) < fabs(FLYWHEEL_VELO * 0.75) ||
+            abs(flywheelL >> VELOCITY) < fabs(FLYWHEEL_VELO * 0.75)) {
+            indexer.setPower(0);
             return;
         }
 
@@ -127,6 +130,10 @@ void ShooterSubsystem::periodic(int curr_heat, int heat_limit)
 
                 shootTargetPosition = (8192 * M2006_GEAR_RATIO / 9 * NUM_BALLS_SHOT) + (indexer>>MULTITURNANGLE);
                 backfeedPosition = (indexer>>MULTITURNANGLE) - (8192 * M2006_GEAR_RATIO / 9 * NUM_BALLS_SHOT);
+            } else {
+                // A blocked request must not reuse a previous burst's target.
+                indexer.setPower(0);
+                return;
             }
         }
 

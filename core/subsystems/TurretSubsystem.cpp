@@ -105,11 +105,12 @@ void TurretSubsystem::periodic(float chassisRpm)
     }
     else if (turret_state.turret_mode == AIM) 
     {
-        // Yaw calc
-        float deltaYaw = calculateDeltaYaw(turret_state.yaw_angle_degs, des_yaw);
-        
-        if (std::isnan(deltaYaw) || std::isnan(turret_state.pitch_angle_degs)) { // On conn break
+        // Reject invalid angles before yaw wrapping and clear prior compensation.
+        if (!std::isfinite(turret_state.yaw_angle_degs) || !std::isfinite(des_yaw) ||
+            !std::isfinite(turret_state.pitch_angle_degs) || !std::isfinite(des_pitch)) {
             turret_time = now_us();
+            yaw.pidSpeed.feedForward = 0;
+            pitch.pidSpeed.feedForward = 0;
             yaw.setSpeed(0);
             pitch.setSpeed(0);
             yaw.pidSpeed.resetErrorIntegral();
@@ -117,6 +118,7 @@ void TurretSubsystem::periodic(float chassisRpm)
             return;
         }
 
+        float deltaYaw = calculateDeltaYaw(turret_state.yaw_angle_degs, des_yaw);
         int dir = 0;
         if      (deltaYaw >  0.0f) dir = 1;
         else if (deltaYaw <  0.0f) dir = -1;
@@ -154,10 +156,8 @@ void TurretSubsystem::periodic(float chassisRpm)
             forward_ * turret_state.pitch_angle_degs, 
             static_cast<float>(now_us() - turret_time) / 1000
         );
+        // DJIMotor runs the speed PID when it sends this command.
         pitch.setSpeed(des_pitch_velo);
-        float des_pitch_power = pitch.pidSpeed.calculate(des_pitch_velo, turret_state.pitch_velo_rad_s, static_cast<float>(now_us() - turret_time) / 1000);
-        // printf("pp %.2f | %.2f\n", des_pitch_power, des_pitch-turret_state.pitch_angle_degs);
-        // pitch.setPower(des_pitch_power);
     }
 
     turret_time = now_us();;
