@@ -1,0 +1,4 @@
+CompileFlags:
+  CompilationDatabase: ../../build/twister-turret/native_sim_native_64/host_gnu/tests/turret/tr.subsystems.turret
+  Remove:
+    - -fno-freestanding

@@ -1,0 +1,4 @@
+CompileFlags:
+  CompilationDatabase: ../../build/twister-shooter/native_sim_native_64/host_gnu/tests/shooter/tr.subsystems.shooter
+  Remove:
+    - -fno-freestanding
