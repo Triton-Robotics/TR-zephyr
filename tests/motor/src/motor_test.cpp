@@ -1,4 +1,6 @@
+#include <initializer_list>
 #include <zephyr/drivers/can/can_fake.h>
+#include <zephyr/sys/byteorder.h>
 #include <zephyr/ztest.h>
 #include "util/motor/DJIMotor.h"
 
@@ -60,6 +62,41 @@ void inject(CANHandler::CANBus bus, can_frame frame)
     DJIMotor::getCanHandler(bus)->readAllCan();
 }
 
+struct EncoderSample {
+    int position; // Continuous rotor ticks, before wrapping for the wire.
+    int16_t rpm;
+};
+
+void checkEncoder(std::initializer_list<EncoderSample> samples)
+{
+    // Use the indexer's motor type. Measure travel from the first sample so
+    // the test doesn't prescribe an absolute position at power-up.
+    DJIMotor indexer(1, bus1, M2006);
+    const int start = samples.begin()->position;
+    int origin = 0;
+    int previous = 0;
+    int step = 0;
+    for (const auto &sample : samples) {
+        const int angle = static_cast<uint16_t>(sample.position) & 0x1fff;
+        can_frame frame{.id = 0x201, .dlc = 8};
+        sys_put_be16(static_cast<uint16_t>(angle), frame.data);
+        sys_put_be16(static_cast<uint16_t>(sample.rpm), frame.data + 2);
+        inject(bus1, frame);
+
+        const int current = indexer >> MULTITURNANGLE;
+        if (step == 0) {
+            origin = current;
+        }
+        // Nonfatal expectations keep the trace running and allow normal destruction.
+        zexpect_equal(indexer >> ANGLE, angle, "Raw angle mismatch at sample %d", step);
+        zexpect_equal(current - origin, sample.position - start,
+                      "Step %d, %d -> %d at %d RPM: expected travel %d ticks, got %d",
+                      step, previous, angle, sample.rpm, sample.position - start, current - origin);
+        previous = angle;
+        ++step;
+    }
+}
+
 void expectFrame(CANHandler::CANBus bus, uint32_t id, const uint8_t (&bytes)[8])
 {
     for (const auto &tx : sent) {
@@ -74,6 +111,45 @@ void expectFrame(CANHandler::CANBus bus, uint32_t id, const uint8_t (&bytes)[8])
 } // namespace
 
 ZTEST_SUITE(dji, nullptr, setup, before, nullptr, nullptr);
+
+ZTEST(dji, test_encoder_stationary_and_no_wrap)
+{
+    checkEncoder({{4200, 0}, {4200, 0}, {4210, 7}, {4200, -7}, {4200, 0}});
+}
+
+ZTEST(dji, test_encoder_forward_single_tick)
+{
+    checkEncoder({{8190, 1}, {8191, 1}, {8192, 1}, {8193, 1}});
+}
+
+ZTEST(dji, test_encoder_reverse_single_tick)
+{
+    checkEncoder({{1, -1}, {0, -1}, {-1, -1}, {-2, -1}});
+}
+
+ZTEST(dji, test_encoder_reversal_across_zero)
+{
+    // No sample lands on 0 or 8191. Check both legs, not just the return position.
+    checkEncoder({{3, 0}, {-5, -6}, {-5, 0}, {3, 6}});
+}
+
+ZTEST(dji, test_encoder_large_step_without_wrap)
+{
+    // A gap in feedback can span both low-speed thresholds within one turn.
+    checkEncoder({{2700, 0}, {5500, 205}, {2700, -205}});
+}
+
+ZTEST(dji, test_encoder_two_forward_turns)
+{
+    checkEncoder({{0, 0}, {2048, 1500}, {4096, 1500}, {6144, 1500}, {8192, 1500},
+                  {10240, 1500}, {12288, 1500}, {14336, 1500}, {16384, 1500}});
+}
+
+ZTEST(dji, test_encoder_two_reverse_turns)
+{
+    checkEncoder({{0, 0}, {-2048, -1500}, {-4096, -1500}, {-6144, -1500}, {-8192, -1500},
+                  {-10240, -1500}, {-12288, -1500}, {-14336, -1500}, {-16384, -1500}});
+}
 
 ZTEST(dji, test_disconnected_until_first_feedback)
 {
