@@ -1,0 +1,4 @@
+CompileFlags:
+  CompilationDatabase: ../../build/twister-motor/native_sim_native_64/host_gnu/tests/motor/tr.motor.dji
+  Remove:
+    - -fno-freestanding
