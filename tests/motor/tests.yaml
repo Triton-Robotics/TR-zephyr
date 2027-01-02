@@ -1,0 +1,6 @@
+tests:
+  tr.motor.dji:
+    platform_allow:
+      - native_sim/native/64
+    tags: [can, motor]
+    timeout: 30

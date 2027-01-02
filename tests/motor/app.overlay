@@ -1,0 +1,10 @@
+/ {
+    can1: fake_can1 {
+        compatible = "zephyr,fake-can";
+        status = "okay";
+    };
+    can2: fake_can2 {
+        compatible = "zephyr,fake-can";
+        status = "okay";
+    };
+};

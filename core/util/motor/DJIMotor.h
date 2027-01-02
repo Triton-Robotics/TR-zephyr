@@ -3,6 +3,7 @@
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
 #include "util/algorithms/PID.h"
+#include "util/algorithms/Time.h"
 #include "util/algorithms/general_functions.h"
 #include "util/communications/CANHandler.h"
 #include <cmath>
@@ -13,15 +14,11 @@ constexpr float M3508_GEAR_RATIO = 3591.0f / 187.0f;
 constexpr float M2006_GEAR_RATIO = 36.0f;
 
 constexpr int TICKS_REVOLUTION = 8192;
-constexpr int TIMEOUT_MS = 400;
+constexpr Time::Milliseconds MOTOR_FEEDBACK_TIMEOUT{400};
 constexpr int CAN_HANDLER_NUMBER = 2;
 
 constexpr int INT16_T_MAX = 32767;
 constexpr int INT15_T_MAX = 16383;
-
-constexpr int s_sendIDs[3] = {0x200, 0x1FF, 0x2FF};                //IDs to send data
-
-
 
 enum motorDataType {
     ANGLE,
@@ -93,15 +90,12 @@ public:
     static int calculateDeltaPhase(int target, int current, int max = TICKS_REVOLUTION);
     static float calculateDeltaPhase(float target, float current, float max);
 
-    static void setCanHandlers();
-    static CANHandler* getCanHandler(CANHandler::CANBus bus) {
-    return s_canHandlers[bus];
-}
+    // Initializes the buses and installs feedback callbacks once.
+    static void setCanHandlers(const device *first = nullptr, const device *second = nullptr);
+    static CANHandler* getCanHandler(CANHandler::CANBus bus);
     static void getCanOneFeedback(const can_frame *frame);
     static void getCanTwoFeedback(const can_frame *frame);
 
-    // static void getCan1Feedback(const CANMsg * msg);
-    // static void getCan2Feedback(const CANMsg * msg);
     static void sendValues(bool debug = false);
 
     float getData(motorDataType data);
@@ -134,7 +128,7 @@ public:
     }
 
     __attribute__((unused)) inline bool isConnected() const {
-        return now_us() / 1000 - timeOfLastFeedback <= TIMEOUT_MS;
+        return timeOfLastFeedback && Time::now() - *timeOfLastFeedback <= MOTOR_FEEDBACK_TIMEOUT;
     }
 
     inline int operator>>(motorDataType data)                                                       { return getData(data); }
@@ -156,16 +150,14 @@ public:
     inline float calculatePeriodicPosition(float dE, float dt)                                       { return pidSpeed.calculate(pidPosition.calculatePeriodic(dE, dt), getData(VELOCITY), dt); }
 
 private:
-    static DJIMotor* s_allMotors  [CAN_HANDLER_NUMBER][3][4];
-    static bool s_motorsExist     [CAN_HANDLER_NUMBER][3][4];
-
-    static CANHandler* s_canHandlers[CAN_HANDLER_NUMBER];
+    bool registerMotor(short id, CANHandler::CANBus bus);
+    void unregisterMotor();
     CANHandler::CANBus canBus = CANHandler::NOBUS;
 
     void static getCanFeedback(CANHandler::CANBus bus, const can_frame& frame);
 
-    short canID_0;              // canID - 1, because canID is 1-8, arrays are 0-7
-    short motorID_0;            // physical motorID - 1
+    short canID_0 = -1;         // Zero-based bus slot, including the GM6020 offset
+    short motorID_0 = -1;       // Physical motor ID minus one
     motorMoveMode mode = OFF;   // mode of the motor
 
     //  angle | velocity | torque | temperature
@@ -173,27 +165,9 @@ private:
     float value = 0;
 
     int lastMotorAngle = 0;
-    int integratedAngle = 0;
-    long lastIntegrationTime = -1;
+    std::optional<Time::Point> timeOfLastFeedback;
+    Time::Point timeOfLastPID{};
 
-    uint32_t timeOfLastFeedback = 0;
-    uint32_t timeOfLastPID = 0;
-
-    static void updateOneMultiTurn(int canBus, int can_line, int motor_id);
-    static void sendOneID(CANHandler::CANBus canBus, short sendIDindex, bool debug = false);
-    void setOutput();
-
-
-    /** 
-    @brief These are static instances of CANHandler; Set at runtime with DJIMotor::setCanHandlers().
-    Use s_canHandlerInstances[i].value() to get a pointer to the CANHandler instance for bus i.
-
-
-    @details We have these as static optional buffers because at compile time, we don't have the actual pointers, since we need the specific device tree pointers
-    This could be done thru static function-scope instances, but that means accessing them could be a hassle. 
-    More specifically, its a struct(?) that contains a buffer "value" for a CANHandler instance, and a bool 'has_value' that encodes whether or not 
-    something is stored in the buffer
-
-    **/
-    static std::optional<CANHandler> s_canHandlerInstances[2]; 
+    void updateMultiTurn();
+    void setOutput(Time::Point now);
 };

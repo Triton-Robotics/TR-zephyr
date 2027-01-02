@@ -28,11 +28,11 @@ class BaseRobot {
 
         // PinName can1_rx_pin = PA_11;
         // PinName can1_tx_pin = PA_12;
-        const struct device *can1_dev;
+        const struct device *can1_dev = nullptr;
 
         // PinName can2_rx_pin = PB_12;
         // PinName can2_tx_pin = PB_13;
-        const struct device *can2_dev;
+        const struct device *can2_dev = nullptr;
 
         // PinName led0_pin = PB_0;
         // PinName led1_pin = PC_1;
@@ -45,8 +45,8 @@ class BaseRobot {
     DJIRemote2 remote_;
     Referee referee_;
 
-    CANHandler canHandler1_;
-    CANHandler canHandler2_;
+    const device *can1_;
+    const device *can2_;
     DigitalOut led0_;
     DigitalOut led1_;
     DigitalOut led2_;
@@ -87,8 +87,8 @@ class BaseRobot {
     BaseRobot(const Config &config)
         : remote_(config.controller_uart_dev),
           referee_(config.referee_uart_dev, config.referee_usart_type), 
-          canHandler1_(config.can1_dev),
-          canHandler2_(config.can2_dev),
+          can1_(config.can1_dev),
+          can2_(config.can2_dev),
          led0_(*config.led0_dev),
          led1_(*config.led1_dev),
          led2_(*config.led2_dev)
@@ -111,22 +111,9 @@ class BaseRobot {
 
         unsigned long main_loop_dt_ms = this->main_loop_dt_ms();
 
-        // Init all constants, subsystems, sensors, IO, etc.
-        // Each can message has an id and data, and djimotor ids start from 0x201(m3508 id 1) and
-        // end at 0x20D (gm6020 id 8), there is an overlap of 4 motors (M3508 id 5-8 and gm6020 id
-        // 1-4), so that is why we have 12 values only
-        // canHandler1_.registerCallback(0x201, 0x20D, DJIMotor::getCan1Feedback);
-        // canHandler2_.registerCallback(0x201, 0x20D, DJIMotor::getCan2Feedback);
-
-        canHandler1_.registerCallback(0x201,0x20D, DJIMotor::getCanOneFeedback);
-        canHandler2_.registerCallback(0x201, 0x20D, DJIMotor::getCanTwoFeedback);
-
-        DJIMotor::setCanHandlers();
-
+        DJIMotor::setCanHandlers(can1_, can2_);
         CANHandler *can1 = DJIMotor::getCanHandler(CANHandler::CANBUS_1);
         CANHandler *can2 = DJIMotor::getCanHandler(CANHandler::CANBUS_2);
-        if (can1) can1->registerCallback(0x201, 0x20D, DJIMotor::getCanOneFeedback);
-        if (can2) can2->registerCallback(0x201, 0x20D, DJIMotor::getCanTwoFeedback);
 
         init();
 
@@ -153,8 +140,6 @@ class BaseRobot {
             // Add sensors updates in your end of loop
             end_of_loop();
 
-            // canHandler1_.readAllCan();
-            // canHandler2_.readAllCan();
             if (can1) can1->readAllCan();
             if (can2) can2->readAllCan();
 

@@ -36,6 +36,7 @@ zephyr_library_sources(
     
     # Misc Util
     util/motor/DJIMotor.cpp
+    util/motor/DJIMotorCAN.cpp
     util/peripherals/imu/ISM330.cpp
     util/peripherals/encoder/MA4.cpp
 
