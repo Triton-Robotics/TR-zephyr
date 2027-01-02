@@ -2,37 +2,18 @@
 #include <zephyr/ztest.h>
 #include "util/algorithms/Time.h"
 #include "util/communications/CANHandler.h"
-
-DEFINE_FFF_GLOBALS // Does some BS to initalize the FakeFunctionFramework (FFF)
+#include "FakeCAN.h"
 
 namespace {
 const device *const fake = DEVICE_DT_GET(DT_NODELABEL(fake_can));
 const device *const loopback = DEVICE_DT_GET(DT_NODELABEL(can_loopback0));
-can_frame sent;
-
-void resetFakes(void *)
-{
-    RESET_FAKE(fake_can_add_rx_filter);
-    RESET_FAKE(fake_can_remove_rx_filter);
-    RESET_FAKE(fake_can_start);
-    RESET_FAKE(fake_can_send);
-    FFF_RESET_HISTORY();
-}
-
-int captureSend(const device *dev, const can_frame *frame, k_timeout_t,
-                can_tx_callback_t complete, void *context)
-{
-    // rawSend owns the frame on its stack. Copy it before signalling completion.
-    sent = *frame;
-    complete(dev, 0, context);
-    return 0;
-}
 } // namespace
 
-ZTEST_SUITE(can_fake, nullptr, nullptr, resetFakes, nullptr, nullptr);
+ZTEST_SUITE(can_fake, nullptr, nullptr, FakeCAN::before, nullptr, nullptr);
 
 ZTEST(can_fake, test_filter_removed_on_destruction)
 {
+    fake_can_add_rx_filter_fake.custom_fake = nullptr;
     fake_can_add_rx_filter_fake.return_val = 7;
     {
         CANHandler handler(fake);
@@ -46,6 +27,7 @@ ZTEST(can_fake, test_filter_removed_on_destruction)
 
 ZTEST(can_fake, test_filter_failure_prevents_start)
 {
+    fake_can_add_rx_filter_fake.custom_fake = nullptr;
     fake_can_add_rx_filter_fake.return_val = -ENOSPC;
     CANHandler handler(fake);
     zassert_equal(handler.init(), -ENOSPC);
@@ -56,11 +38,12 @@ ZTEST(can_fake, test_raw_send_preserves_frame)
 {
     CANHandler handler(fake);
     zassert_ok(handler.init());
-    fake_can_send_fake.custom_fake = captureSend;
     const uint8_t bytes[] = {0x03, 0xe8, 0xfe, 0x0c, 0x00, 0x00, 0x07, 0xd0};
     zassert_true(handler.rawSend(0x200, bytes));
     zassert_equal(fake_can_send_fake.call_count, 1);
     zassert_equal(fake_can_send_fake.arg0_val, fake);
+    zassert_equal(FakeCAN::transmissions().size(), 1);
+    const auto &sent = FakeCAN::transmissions().front().frame;
     zassert_equal(sent.id, 0x200);
     zassert_equal(sent.flags, 0);
     zassert_equal(sent.dlc, sizeof(bytes));
@@ -71,6 +54,7 @@ ZTEST(can_fake, test_send_failure)
 {
     CANHandler handler(fake);
     zassert_ok(handler.init());
+    fake_can_send_fake.custom_fake = nullptr;
     fake_can_send_fake.return_val = -EIO;
     const uint8_t bytes[8] = {};
     zassert_false(handler.rawSend(0x200, bytes));
@@ -86,15 +70,12 @@ ZTEST(can_fake, test_single_read_drains_pending_feedback)
         received.push_back(frame->data[0]);
     });
 
-    // Inject through the RX callback Zephyr registered for the handler's queue.
-    auto receive = fake_can_add_rx_filter_fake.arg1_val;
-    zassert_not_null(receive);
     can_frame feedback{};
     feedback.id = 0x201;
     feedback.dlc = 8;
     for (uint8_t sample : {1, 2, 3}) {
         feedback.data[0] = sample;
-        receive(fake, &feedback, fake_can_add_rx_filter_fake.arg2_val);
+        FakeCAN::enqueue(fake, feedback);
     }
     zassert_true(received.empty());
     handler.readAllCan();

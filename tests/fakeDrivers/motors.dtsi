@@ -1,0 +1,12 @@
+/ {
+    can1: fake_can1 {
+        bitrate = <1000000>;
+        compatible = "zephyr,fake-can";
+        status = "okay";
+    };
+    can2: fake_can2 {
+        bitrate = <500000>;
+        compatible = "zephyr,fake-can";
+        status = "okay";
+    };
+};
