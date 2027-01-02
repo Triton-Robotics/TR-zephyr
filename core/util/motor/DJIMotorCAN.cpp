@@ -10,6 +10,7 @@ constexpr uint32_t lastFeedback = firstFeedback + slots - 1;
 
 struct MotorBus {
     std::optional<CANHandler> handler;
+    uint32_t bitrate = 0;
     DJIMotor *motors[slots]{};
 };
 constinit MotorBus buses[CAN_HANDLER_NUMBER];
@@ -67,6 +68,7 @@ void DJIMotor::setCanHandlers(const device *first, const device *second)
             handler.reset();
             continue;
         }
+        buses[bus].bitrate = static_cast<const can_driver_config *>(devices[bus]->config)->bitrate;
         handler->registerCallback(firstFeedback, lastFeedback,
                                   bus == CANHandler::CANBUS_1 ? getCanOneFeedback : getCanTwoFeedback);
     }
@@ -131,12 +133,31 @@ void DJIMotor::getCanFeedback(CANHandler::CANBus bus, const can_frame &frame)
         }
         return;
     }
-    motor->motorData[ANGLE] = static_cast<int16_t>(sys_get_be16(frame.data));
-    motor->motorData[VELOCITY] = static_cast<int16_t>(sys_get_be16(frame.data + 2));
+    const auto angle = sys_get_be16(frame.data);
+    if (angle >= TICKS_REVOLUTION) {
+        return;
+    }
+    const auto rpm = static_cast<int16_t>(sys_get_be16(frame.data + 2));
+    const auto now = Time::now();
+    Time::SecondsF elapsed{};
+#ifdef CONFIG_CAN_RX_TIMESTAMP
+    // bxCAN timestamps count bit times. Unsigned subtraction handles a counter
+    // rollover, but after a whole timer period we cannot infer elapsed turns.
+    const auto bitrate = static_cast<float>(buses[bus].bitrate);
+    if (motor->timeOfLastFeedback && bitrate > 0 &&
+        now - *motor->timeOfLastFeedback < Time::SecondsF{65536.0f / bitrate}) {
+        const auto bits = static_cast<uint16_t>(frame.timestamp - motor->lastRxTimestamp);
+        elapsed = Time::SecondsF{bits / bitrate};
+    }
+    motor->lastRxTimestamp = frame.timestamp;
+#endif
+    // Use the previous raw angle and RPM before replacing the feedback sample.
+    motor->updateMultiTurn(angle, rpm, elapsed);
+    motor->motorData[ANGLE] = static_cast<int16_t>(angle);
+    motor->motorData[VELOCITY] = rpm;
     motor->motorData[TORQUE] = static_cast<int16_t>(sys_get_be16(frame.data + 4));
     motor->motorData[TEMPERATURE] = frame.data[6];
-    motor->timeOfLastFeedback = Time::now();
-    motor->updateMultiTurn();
+    motor->timeOfLastFeedback = now;
     if (motor->motorData[TEMPERATURE] > 80) {
         printf("[WARNING] CAN%d motor %d (%s) at %d C\n", bus + 1, motor->motorID_0 + 1,
                motor->name.c_str(), motor->motorData[TEMPERATURE]);

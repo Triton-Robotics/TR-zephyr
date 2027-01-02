@@ -27,7 +27,9 @@ enum motorDataType {
     TEMPERATURE,
     MULTITURNANGLE,
     POWEROUT,
-    VALUE
+    VALUE,
+    ANGLE_RAW,
+    VELOCITY_RAW
 };
 
 
@@ -99,6 +101,8 @@ public:
     static void sendValues(bool debug = false);
 
     float getData(motorDataType data);
+    // Rebase ANGLE and MULTITURNANGLE at the latest sample, preserving raw feedback.
+    void zeroTicks();
 
     inline void setMotorOutput(int val, motorMoveMode mod)
     {
@@ -164,10 +168,13 @@ private:
     int16_t motorData[4] = {};
     float value = 0;
 
-    int lastMotorAngle = 0;
+    int tickOffset = 0;
+#ifdef CONFIG_CAN_RX_TIMESTAMP
+    uint16_t lastRxTimestamp = 0;
+#endif
     std::optional<Time::Point> timeOfLastFeedback;
     Time::Point timeOfLastPID{};
 
-    void updateMultiTurn();
+    void updateMultiTurn(int angle, int rpm, Time::SecondsF elapsed);
     void setOutput(Time::Point now);
 };

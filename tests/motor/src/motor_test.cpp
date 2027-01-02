@@ -65,7 +65,16 @@ void inject(CANHandler::CANBus bus, can_frame frame)
 struct EncoderSample {
     int position; // Continuous rotor ticks, before wrapping for the wire.
     int16_t rpm;
+    uint16_t timestamp = 0; // 16-bit bit-time counter, 1 us per tick on bus 1.
 };
+
+void feedback(EncoderSample sample, CANHandler::CANBus bus = bus1)
+{
+    can_frame frame{.id = 0x201, .dlc = 8, .timestamp = sample.timestamp};
+    sys_put_be16(static_cast<uint16_t>(sample.position) & 0x1fff, frame.data);
+    sys_put_be16(static_cast<uint16_t>(sample.rpm), frame.data + 2);
+    inject(bus, frame);
+}
 
 void checkEncoder(std::initializer_list<EncoderSample> samples)
 {
@@ -78,10 +87,7 @@ void checkEncoder(std::initializer_list<EncoderSample> samples)
     int step = 0;
     for (const auto &sample : samples) {
         const int angle = static_cast<uint16_t>(sample.position) & 0x1fff;
-        can_frame frame{.id = 0x201, .dlc = 8};
-        sys_put_be16(static_cast<uint16_t>(angle), frame.data);
-        sys_put_be16(static_cast<uint16_t>(sample.rpm), frame.data + 2);
-        inject(bus1, frame);
+        feedback(sample);
 
         const int current = indexer >> MULTITURNANGLE;
         if (step == 0) {
@@ -135,7 +141,7 @@ ZTEST(dji, test_encoder_reversal_across_zero)
 
 ZTEST(dji, test_encoder_large_step_without_wrap)
 {
-    // A gap in feedback can span both low-speed thresholds within one turn.
+    // A gap in feedback can span both legacy thresholds within one turn.
     checkEncoder({{2700, 0}, {5500, 205}, {2700, -205}});
 }
 
@@ -149,6 +155,108 @@ ZTEST(dji, test_encoder_two_reverse_turns)
 {
     checkEncoder({{0, 0}, {-2048, -1500}, {-4096, -1500}, {-6144, -1500}, {-8192, -1500},
                   {-10240, -1500}, {-12288, -1500}, {-14336, -1500}, {-16384, -1500}});
+}
+
+ZTEST(dji, test_encoder_startup_and_rezero)
+{
+    DJIMotor motor(1, bus1, M2006);
+    feedback({8180, 60, 1000});
+    zexpect_equal(motor >> MULTITURNANGLE, 0);
+    zexpect_equal(motor >> ANGLE, 8180);
+    feedback({8188, 60, 2000});
+    zexpect_equal(motor >> MULTITURNANGLE, 8);
+    motor.zeroTicks();
+    zexpect_equal(motor >> ANGLE, 0);
+    zexpect_equal(motor >> MULTITURNANGLE, 0);
+    zexpect_equal(motor >> ANGLE_RAW, 8188);
+    feedback({8196, 60, 3000});
+    zexpect_equal(motor >> ANGLE, 8);
+    zexpect_equal(motor >> ANGLE_RAW, 4);
+    zexpect_equal(motor >> MULTITURNANGLE, 8);
+    motor.zeroTicks();
+    feedback({-4, -60, 4000});
+    zexpect_equal(motor >> ANGLE, 8184);
+    zexpect_equal(motor >> MULTITURNANGLE, -8);
+    zexpect_equal(motor >> VELOCITY_RAW, -60);
+}
+
+ZTEST(dji, test_encoder_slow_reverse_gap)
+{
+    // The previous threshold logic treated 100 -> 5700 as +5600 ticks.
+    checkEncoder({{100, -475, 0}, {-2492, -475, 39967}});
+}
+
+ZTEST(dji, test_encoder_half_turn_direction_without_timestamp)
+{
+    checkEncoder({{0, -1500}, {-4096, -1500}, {-8192, -1500}});
+    checkEncoder({{0, 1500}, {4096, 1500}, {8192, 1500}});
+}
+
+ZTEST(dji, test_encoder_irregular_feedback_and_timer_wrap)
+{
+    // At 6000 RPM one turn takes 10 ms. Intervals are 2.5, 7.5 and 22.5 ms.
+    checkEncoder({{0, 6000, 60000}, {2048, 6000, 62500}, {8192, 6000, 4464},
+                  {26624, 6000, 26964}});
+    checkEncoder({{0, -6000, 60000}, {-2048, -6000, 62500}, {-8192, -6000, 4464},
+                  {-26624, -6000, 26964}});
+}
+
+ZTEST(dji, test_encoder_per_bus_bitrate_and_rotor_rpm)
+{
+    DJIMotor fastBus(1, bus1, M3508), slowBus(1, bus2, M3508);
+    for (auto bus : {bus1, bus2}) {
+        feedback({123, 6000, 0}, bus);
+        feedback({123, 6000, 10000}, bus);
+    }
+    zexpect_equal(fastBus >> MULTITURNANGLE, 8192);
+    zexpect_equal(slowBus >> MULTITURNANGLE, 16384);
+}
+
+ZTEST(dji, test_encoder_speed_ramp_uses_both_samples)
+{
+    // Each 20 ms ramp averages 3000 RPM, exactly one turn. Using only
+    // the latest speed would count two turns during acceleration and none during braking.
+    checkEncoder({{800, 0, 0}, {8992, 6000, 20000}, {17184, 0, 40000}});
+    checkEncoder({{800, 0, 0}, {-7392, -6000, 20000}, {-15584, 0, 40000}});
+}
+
+ZTEST(dji, test_encoder_reconnect_avoids_stale_velocity_prediction)
+{
+    DJIMotor motor(1, bus1, M2006);
+    feedback({8190, 6000, 0});
+    k_sleep(K_MSEC(410));
+    feedback({2, 6000, 10000});
+    zexpect_equal(motor >> MULTITURNANGLE, 4);
+    feedback({2, 6000, 20000});
+    zexpect_equal(motor >> MULTITURNANGLE, 8196);
+}
+
+ZTEST(dji, test_encoder_rejects_invalid_angle)
+{
+    DJIMotor motor(1, bus1, M2006);
+    feedback({8191, 1, 500});
+    inject(bus1, {.id = 0x201, .dlc = 8, .data = {0x20, 0}});
+    zexpect_equal(motor >> ANGLE_RAW, 8191);
+    feedback({8192, 1, 1500});
+    zexpect_equal(motor >> MULTITURNANGLE, 1);
+}
+
+ZTEST(dji, test_encoder_53_turns_both_directions)
+{
+    for (int direction : {-1, 1}) {
+        DJIMotor motor(1, bus1, M2006);
+        // 1500 RPM at 1 kHz gives 40 samples per revolution.
+        for (int i = 0; i <= 53 * 40; ++i) {
+            const int travel = direction * ((i * 8192 + 20) / 40);
+            feedback({3700 + travel, static_cast<int16_t>(direction * 1500),
+                      static_cast<uint16_t>(i * 1000)});
+            const int actual = motor >> MULTITURNANGLE;
+            if (actual != travel) {
+                zexpect_equal(actual, travel, "Sample %d: expected %d ticks, got %d", i, travel, actual);
+                break;
+            }
+        }
+    }
 }
 
 ZTEST(dji, test_disconnected_until_first_feedback)

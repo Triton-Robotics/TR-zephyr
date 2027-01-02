@@ -73,31 +73,37 @@ void DJIMotor::setOutput(Time::Point now) {
     timeOfLastPID = now;
 }
 
-void DJIMotor::updateMultiTurn() {
-    // Preserve the existing low-speed threshold and high-speed direction rules.
-    constexpr int threshold = 3000;
-    constexpr int lastTick = TICKS_REVOLUTION - 1;
-    const int angle = motorData[ANGLE];
-    const int delta = angle - lastMotorAngle;
-    const int speed = static_cast<int>(getData(VELOCITY));
-    if (abs(speed) < 100) {
-        if (angle > lastTick - threshold && lastMotorAngle < threshold)
-            multiTurn -= delta - lastTick;
-        else if (angle < threshold && lastMotorAngle > lastTick - threshold)
-            multiTurn += delta + lastTick;
-        else
-            multiTurn += delta;
-    } else if (speed < 0 && delta > 0) {
-        multiTurn += delta - lastTick;
-    } else if (speed > 0 && delta < 0) {
-        multiTurn += delta + lastTick;
-    } else {
-        multiTurn += delta;
+void DJIMotor::updateMultiTurn(int angle, int rpm, Time::SecondsF elapsed) {
+    if (!timeOfLastFeedback) {
+        return; // The first sample establishes the starting position.
     }
-    lastMotorAngle = angle;
+
+    int delta = calculateDeltaPhase(angle, motorData[ANGLE]);
+    const int rpmSum = motorData[VELOCITY] + rpm;
+    if (elapsed.count() > 0 && rpmSum != 0) {
+        // Select the whole-turn count nearest the trapezoidal velocity estimate.
+        // The encoder still supplies every fractional turn, so RPM errors don't accumulate.
+        const float predictedTurns = static_cast<float>(rpmSum) * elapsed.count() / 120.0f;
+        const float measuredTurns = static_cast<float>(delta) / TICKS_REVOLUTION;
+        delta += static_cast<int>(std::round(predictedTurns - measuredTurns)) * TICKS_REVOLUTION;
+    } else if (abs(delta) == TICKS_REVOLUTION / 2 && rpmSum != 0) {
+        delta = rpmSum < 0 ? -abs(delta) : abs(delta);
+    }
+    multiTurn += delta;
+}
+
+void DJIMotor::zeroTicks() {
+    tickOffset = motorData[ANGLE];
+    multiTurn = 0;
 }
 
 float DJIMotor::getData(motorDataType data) {
+    if (data == ANGLE_RAW)
+        return motorData[ANGLE];
+    if (data == VELOCITY_RAW)
+        return motorData[VELOCITY];
+    if (data == ANGLE)
+        return static_cast<float>((motorData[ANGLE] - tickOffset + TICKS_REVOLUTION) % TICKS_REVOLUTION);
     if (data <= 3) {
         if (data == VELOCITY && type == M3508) {
             return ((float)(motorData[data]) / M3508_GEAR_RATIO) * 2 * PI / 60;
